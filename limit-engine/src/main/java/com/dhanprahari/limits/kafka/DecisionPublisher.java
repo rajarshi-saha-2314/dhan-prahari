@@ -1,5 +1,6 @@
 package com.dhanprahari.limits.kafka;
 
+import com.dhanprahari.common.Decision;
 import com.dhanprahari.common.dto.AuthorizeRequest;
 import com.dhanprahari.common.events.DecisionEvent;
 import com.dhanprahari.common.events.Topics;
@@ -32,16 +33,23 @@ public class DecisionPublisher {
         DecisionEvent event = new DecisionEvent(
                 UUID.randomUUID().toString(), request.txnId(), request.accountId(), request.amountPaise(),
                 request.channel(), request.merchantId(), request.merchantCategory(), evaluation.decision(),
-                evaluation.reasons(), null, evaluation.decidedAt());
+                evaluation.reasons(), evaluation.riskScore(), evaluation.decidedAt());
         try {
-            kafka.send(Topics.DECISIONS, request.accountId(), mapper.writeValueAsString(event))
-                    .whenComplete((result, error) -> {
-                        if (error != null) {
-                            failures.increment();
-                        }
-                    });
+            String json = mapper.writeValueAsString(event);
+            send(Topics.DECISIONS, request.accountId(), json);
+            if (evaluation.decision() == Decision.FLAG) {
+                send(Topics.FLAGS, request.accountId(), json); // review queue (dashboard-api)
+            }
         } catch (RuntimeException e) {
             failures.increment(); // e.g. buffer full or metadata unavailable within max.block.ms
         }
+    }
+
+    private void send(String topic, String key, String json) {
+        kafka.send(topic, key, json).whenComplete((result, error) -> {
+            if (error != null) {
+                failures.increment();
+            }
+        });
     }
 }

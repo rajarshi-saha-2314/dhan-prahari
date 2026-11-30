@@ -8,6 +8,7 @@ import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
@@ -18,6 +19,7 @@ import org.testcontainers.kafka.KafkaContainer;
  * made the first send race topic creation, and the producer's production {@code max.block.ms=100} (which
  * protects /authorize latency) gave up first on a slow CI runner.
  */
+@TestPropertySource(properties = "limits.ml.enabled=false") // ML has its own tests; subclasses may override
 public abstract class IntegrationTestSupport extends AerospikeTestSupport {
 
     protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.2.2");

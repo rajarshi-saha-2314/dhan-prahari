@@ -37,7 +37,7 @@ public class AuthorizeController {
                 request.txnId(),
                 evaluation.decision(),
                 evaluation.reasons(),
-                null, // riskScore: Phase 6
+                evaluation.riskScore(),
                 OffsetDateTime.ofInstant(evaluation.decidedAt(), windowCalculator.zone()));
     }
 }

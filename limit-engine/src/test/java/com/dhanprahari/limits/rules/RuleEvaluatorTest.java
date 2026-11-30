@@ -19,6 +19,9 @@ import com.dhanprahari.limits.counters.Counter;
 import com.dhanprahari.limits.counters.CounterLimit;
 import com.dhanprahari.limits.counters.CounterRepository;
 import com.dhanprahari.limits.counters.CounterRepository.CounterResult;
+import com.dhanprahari.limits.ml.RiskAssessor;
+import com.dhanprahari.limits.ml.RiskAssessor.Risk;
+import java.util.Optional;
 import com.dhanprahari.limits.rules.types.AmountPerDayRule;
 import com.dhanprahari.limits.rules.types.AmountPerMonthRule;
 import com.dhanprahari.limits.rules.types.LimitRule;
@@ -58,7 +61,7 @@ class RuleEvaluatorTest {
 
     @BeforeEach
     void setUp() {
-        evaluator = new RuleEvaluator(ruleCache, counters, Clock.fixed(NOW, ZoneOffset.UTC));
+        evaluator = new RuleEvaluator(ruleCache, counters, RiskAssessor.disabled(), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -116,7 +119,7 @@ class RuleEvaluatorTest {
 
         evaluator.evaluate(request(100L, Channel.AEPS, "5411"));
 
-        verify(counters).tryConsume(eq("ACC1"), eq(Channel.AEPS), eq(100L), limitsCaptor.capture(), eq(NOW));
+        verify(counters).tryConsume(eq("ACC1"), eq(Channel.AEPS), eq(100L), limitsCaptor.capture(), eq(List.of()), eq(NOW));
         assertThat(limitsCaptor.getValue()).extracting(CounterLimit::ruleId).containsExactly("daily-total");
     }
 
@@ -149,7 +152,7 @@ class RuleEvaluatorTest {
         givenCounterResult(true, Map.of());
 
         assertThat(evaluator.evaluate(request(100L, Channel.UPI, "5411")).decision()).isEqualTo(Decision.ALLOW);
-        verify(counters).tryConsume(eq("ACC1"), eq(Channel.UPI), eq(100L), eq(List.of()), eq(NOW));
+        verify(counters).tryConsume(eq("ACC1"), eq(Channel.UPI), eq(100L), eq(List.of()), eq(List.of()), eq(NOW));
     }
 
     @Test
@@ -161,12 +164,33 @@ class RuleEvaluatorTest {
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("disagrees");
     }
 
+    @Test
+    void modelEscalatesAnAllowedPaymentToFlagButNeverOverridesADeny() {
+        RiskAssessor risky = org.mockito.Mockito.mock(RiskAssessor.class);
+        when(risky.observedCounters()).thenReturn(List.of(VELOCITY));
+        Reason why = new Reason(ReasonCode.RISK_HIGH_VELOCITY, "risk-model-v1");
+        when(risky.assess(any(), any(), any())).thenReturn(Optional.of(new Risk(0.97, true, List.of(why))));
+        RuleEvaluator withModel = new RuleEvaluator(ruleCache, counters, risky, Clock.fixed(NOW, ZoneOffset.UTC));
+        givenRules(new AmountPerDayRule("daily-total", null, 1_000_000L));
+
+        givenCounterResult(true, Map.of(DAY_TOTAL, 0L, VELOCITY, 9L));
+        RuleEvaluator.Evaluation flagged = withModel.evaluate(request(100L, Channel.UPI, "5411"));
+        assertThat(flagged.decision()).isEqualTo(Decision.FLAG);
+        assertThat(flagged.reasons()).containsExactly(why);
+        assertThat(flagged.riskScore()).isEqualTo(0.97);
+
+        givenCounterResult(false, Map.of(DAY_TOTAL, 999_999L, VELOCITY, 9L));
+        RuleEvaluator.Evaluation denied = withModel.evaluate(request(100L, Channel.UPI, "5411"));
+        assertThat(denied.decision()).isEqualTo(Decision.DENY);
+        assertThat(denied.riskScore()).isNull();
+    }
+
     private void givenRules(LimitRule... rules) {
         when(ruleCache.current()).thenReturn(RuleSet.of(List.of(rules)));
     }
 
     private void givenCounterResult(boolean applied, Map<Counter, Long> before) {
-        when(counters.tryConsume(anyString(), any(), anyLong(), any(), any()))
+        when(counters.tryConsume(anyString(), any(), anyLong(), any(), any(), any()))
                 .thenReturn(new CounterResult(applied, before));
     }
 

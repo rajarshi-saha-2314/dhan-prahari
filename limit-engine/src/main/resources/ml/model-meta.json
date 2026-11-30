@@ -1,0 +1,74 @@
+{
+  "version": "risk-model-v1",
+  "features": [
+    "log_amount",
+    "velocity_10m",
+    "log_daily_spent",
+    "amount_to_daily_ratio",
+    "hour_ist",
+    "night",
+    "channel_upi",
+    "channel_wallet",
+    "channel_aeps",
+    "channel_bill",
+    "high_risk_mcc"
+  ],
+  "highRiskMccs": [
+    "4829",
+    "5732",
+    "5944",
+    "6051",
+    "6540"
+  ],
+  "threshold": 0.04820067440358848,
+  "inputName": "features",
+  "probabilityOutput": 1,
+  "reasonRules": [
+    {
+      "feature": "velocity_10m",
+      "index": 1,
+      "above": 2.0,
+      "code": "RISK_HIGH_VELOCITY",
+      "importance": 0.263266
+    },
+    {
+      "feature": "log_amount",
+      "index": 0,
+      "above": 7.516444,
+      "code": "RISK_UNUSUAL_AMOUNT",
+      "importance": 0.246287
+    },
+    {
+      "feature": "amount_to_daily_ratio",
+      "index": 3,
+      "above": 1.0,
+      "code": "RISK_UNUSUAL_AMOUNT",
+      "importance": 0.083817
+    },
+    {
+      "feature": "high_risk_mcc",
+      "index": 10,
+      "above": 0.5,
+      "code": "RISK_HIGH_RISK_MERCHANT",
+      "importance": 0.015747
+    },
+    {
+      "feature": "night",
+      "index": 5,
+      "above": 0.5,
+      "code": "RISK_ODD_HOUR",
+      "importance": 0.000841
+    }
+  ],
+  "metrics": {
+    "roc_auc": 0.8743,
+    "pr_auc": 0.7726,
+    "threshold": 0.048201,
+    "precision_at_threshold": 0.9,
+    "recall_at_threshold": 0.7472,
+    "flag_rate": 0.033,
+    "test_rows": 40000,
+    "test_fraud_rate": 0.0398,
+    "onnx_max_abs_diff": 1.0017169541076676e-07
+  }
+}

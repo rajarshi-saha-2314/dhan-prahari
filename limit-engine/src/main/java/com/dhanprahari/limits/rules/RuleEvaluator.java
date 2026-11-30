@@ -6,7 +6,10 @@ import com.dhanprahari.common.dto.AuthorizeRequest;
 import com.dhanprahari.limits.counters.CounterLimit;
 import com.dhanprahari.limits.counters.CounterRepository;
 import com.dhanprahari.limits.counters.CounterRepository.CounterResult;
+import com.dhanprahari.limits.ml.RiskAssessor;
+import com.dhanprahari.limits.ml.RiskAssessor.Risk;
 import com.dhanprahari.limits.rules.types.MerchantCategoryRule;
+import java.util.Optional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,11 +27,13 @@ public class RuleEvaluator {
 
     private final RuleCache ruleCache;
     private final CounterRepository counters;
+    private final RiskAssessor risk;
     private final Clock clock;
 
-    public RuleEvaluator(RuleCache ruleCache, CounterRepository counters, Clock clock) {
+    public RuleEvaluator(RuleCache ruleCache, CounterRepository counters, RiskAssessor risk, Clock clock) {
         this.ruleCache = ruleCache;
         this.counters = counters;
+        this.risk = risk;
         this.clock = clock;
     }
 
@@ -41,14 +46,15 @@ public class RuleEvaluator {
             rule.check(request).ifPresent(blocked::add);
         }
         if (!blocked.isEmpty()) {
-            return new Evaluation(Decision.DENY, blocked, now);
+            return new Evaluation(Decision.DENY, blocked, null, now);
         }
 
         List<CounterLimit> limits = rules.counterRulesFor(request).stream()
                 .map(rule -> rule.toLimit(request))
                 .toList();
-        CounterResult result = counters.tryConsume(
-                request.accountId(), request.channel(), request.amountPaise(), limits, now);
+        // ML features (velocity, daily spend) are read in the SAME atomic call as the limit checks.
+        CounterResult result = counters.tryConsume(request.accountId(), request.channel(), request.amountPaise(),
+                limits, risk.observedCounters(), now);
 
         List<Reason> breached = limits.stream()
                 .filter(limit -> limit.breachedBy(result.beforeValue(limit.counter())))
@@ -61,10 +67,20 @@ public class RuleEvaluator {
             throw new IllegalStateException("Counter guard (applied=" + result.applied()
                     + ") disagrees with rule evaluation (breached=" + breached + ") for txn " + request.txnId());
         }
-        return new Evaluation(result.applied() ? Decision.ALLOW : Decision.DENY, breached, now);
+        if (!result.applied()) {
+            return new Evaluation(Decision.DENY, breached, null, now);
+        }
+        // Hard limits passed (and were consumed). The model can only escalate ALLOW to FLAG: allowed, but sent to
+        // review. It never blocks on its own, so a model error cannot stop legitimate payments.
+        Optional<Risk> assessment = risk.assess(request, result, now);
+        if (assessment.isPresent() && assessment.get().flag()) {
+            return new Evaluation(Decision.FLAG, assessment.get().reasons(), assessment.get().score(), now);
+        }
+        return new Evaluation(Decision.ALLOW, List.of(), assessment.map(Risk::score).orElse(null), now);
     }
 
-    public record Evaluation(Decision decision, List<Reason> reasons, Instant decidedAt) {
+    /** @param riskScore null when the model did not run (DENY, or ML disabled) */
+    public record Evaluation(Decision decision, List<Reason> reasons, Double riskScore, Instant decidedAt) {
 
         public Evaluation {
             reasons = List.copyOf(reasons);

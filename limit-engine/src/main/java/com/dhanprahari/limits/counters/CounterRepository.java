@@ -17,7 +17,17 @@ public interface CounterRepository {
      *
      * @throws CounterStoreUnavailableException if the store cannot be reached in time (callers fail closed)
      */
-    CounterResult tryConsume(String accountId, Channel channel, long amountPaise, List<CounterLimit> limits, Instant now);
+    default CounterResult tryConsume(String accountId, Channel channel, long amountPaise, List<CounterLimit> limits,
+                                     Instant now) {
+        return tryConsume(accountId, channel, amountPaise, limits, List.of(), now);
+    }
+
+    /**
+     * Same, and also returns the before-values of {@code observed} counters (e.g. ML features) from the same
+     * atomic call, without enforcing any limit on them.
+     */
+    CounterResult tryConsume(String accountId, Channel channel, long amountPaise, List<CounterLimit> limits,
+                             List<Counter> observed, Instant now);
 
     /**
      * Compensation: give back {@code amountPaise} to the day/month windows (total + channel) that the

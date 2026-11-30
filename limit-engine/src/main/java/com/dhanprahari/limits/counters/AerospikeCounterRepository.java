@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 /**
  * Check-and-consume in exactly ONE Aerospike {@code operate()} call (one network round trip).
@@ -94,9 +95,10 @@ public class AerospikeCounterRepository implements CounterRepository {
 
     @Override
     public CounterResult tryConsume(String accountId, Channel channel, long amountPaise,
-                                    List<CounterLimit> limits, Instant now) {
+                                    List<CounterLimit> limits, List<Counter> observed, Instant now) {
         Windows w = windowCalculator.windowsAt(now);
-        List<Counter> counters = limits.stream().map(CounterLimit::counter).distinct().toList();
+        List<Counter> counters = Stream.concat(limits.stream().map(CounterLimit::counter),
+                observed.stream()).distinct().toList();
 
         List<Operation> ops = new ArrayList<>();
         // 1. Before-values, under the same lock as the writes below.

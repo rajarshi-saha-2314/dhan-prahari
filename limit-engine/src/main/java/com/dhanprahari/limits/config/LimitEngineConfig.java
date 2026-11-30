@@ -2,6 +2,7 @@ package com.dhanprahari.limits.config;
 
 import com.dhanprahari.limits.counters.CounterRepository;
 import com.dhanprahari.limits.counters.WindowCalculator;
+import com.dhanprahari.limits.ml.RiskAssessor;
 import com.dhanprahari.limits.rules.RuleCache;
 import com.dhanprahari.limits.rules.RuleEvaluator;
 import com.dhanprahari.limits.rules.RuleFactory;
@@ -39,7 +40,8 @@ public class LimitEngineConfig {
     }
 
     @Bean
-    RuleEvaluator ruleEvaluator(RuleCache ruleCache, CounterRepository counterRepository, Clock clock) {
-        return new RuleEvaluator(ruleCache, counterRepository, clock);
+    RuleEvaluator ruleEvaluator(RuleCache ruleCache, CounterRepository counterRepository, RiskAssessor riskAssessor,
+                                Clock clock) {
+        return new RuleEvaluator(ruleCache, counterRepository, riskAssessor, clock);
     }
 }
