@@ -1,0 +1,40 @@
+package com.dhanprahari.limits.counters;
+
+import com.dhanprahari.common.Channel;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+/** Atomic check-and-consume of an account's limit counters. */
+public interface CounterRepository {
+
+    /**
+     * In ONE atomic step: read the current value of every counter in {@code limits}; if no limit would be
+     * breached, add the transaction to all of the account's counters; otherwise change nothing.
+     *
+     * <p>All counters (total and per-channel, day and month, velocity) are always incremented on success,
+     * not just those with a rule today, so a rule added later by hot reload sees complete data.
+     *
+     * @throws CounterStoreUnavailableException if the store cannot be reached in time (callers fail closed)
+     */
+    CounterResult tryConsume(String accountId, Channel channel, long amountPaise, List<CounterLimit> limits, Instant now);
+
+    /**
+     * @param applied true if the transaction was counted (every limit held)
+     * @param before  value of each requested counter immediately before this transaction
+     */
+    record CounterResult(boolean applied, Map<Counter, Long> before) {
+
+        public CounterResult {
+            before = Map.copyOf(before);
+        }
+
+        public long beforeValue(Counter counter) {
+            Long value = before.get(counter);
+            if (value == null) {
+                throw new IllegalArgumentException("Counter was not read: " + counter);
+            }
+            return value;
+        }
+    }
+}
