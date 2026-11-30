@@ -1,0 +1,10 @@
+{
+  "rules": [
+    { "ruleId": "daily-total",    "type": "AMOUNT_PER_DAY",    "limitPaise": 20000000 },
+    { "ruleId": "daily-upi",      "type": "AMOUNT_PER_DAY",    "channel": "UPI",  "limitPaise": 10000000 },
+    { "ruleId": "daily-aeps",     "type": "AMOUNT_PER_DAY",    "channel": "AEPS", "limitPaise": 1000000 },
+    { "ruleId": "monthly-total",  "type": "AMOUNT_PER_MONTH",  "limitPaise": 100000000 },
+    { "ruleId": "velocity-10m",   "type": "VELOCITY",          "maxCount": 5, "windowMinutes": 10 },
+    { "ruleId": "block-gambling", "type": "MERCHANT_CATEGORY", "blockedCategories": ["7995"] }
+  ]
+}

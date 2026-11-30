@@ -1,0 +1,5 @@
+{
+  "rules": [
+    { "ruleId": "daily-total", "type": "AMOUNT_PER_DAY", "limitPaise": 1000000 }
+  ]
+}
