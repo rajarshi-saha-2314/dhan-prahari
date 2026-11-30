@@ -37,6 +37,9 @@ milliseconds. Everything else (history, analytics, compensation, alerts, AI) run
 - **Real-time analytics**: a Kafka Streams app computes windowed TPS, flag rate, top merchants and per-bank failure
   rates into Redis; dashboard-api serves them and pushes them over SSE. A bank whose closed 1-minute windows
   exceed baseline × 3 (with minimum volume) for 2 windows in a row raises an alert with a stable incident id.
+- **AI with guardrails** (Groq via Spring AI): plain English → schema-validated rule JSON (one retry with the errors
+  fed back, otherwise rejected) → 24 h backtest → **human approval** publishes it. An incident copilot with
+  read-only tools writes one grounded summary per incident. No LLM ever sits on the authorization path.
 - **Hot-reloadable rules**: rules-service (JPA/Hibernate + Postgres, versions + audit, JSON-Schema validated)
   publishes to a **compacted** `limit.rules` topic; every engine replays it with its own consumer group and
   swaps its whole rule set atomically — no restart.
@@ -66,8 +69,8 @@ curl -X POST localhost:8086/simulator/start -H 'Content-Type: application/json' 
 | D7 | Kafka Streams + Redis real-time analytics | ✅ | `TopologyTest` (TopologyTestDriver), `DashboardApiIT`, `SseStreamTest` |
 | D8 | Anomaly alerts | ✅ | `AnomalyDetectionTest`, `TopologyTest.bankOutageRaisesAnAlertOnlyForTheFailingBank` |
 | D9 | Hot-reloadable rules (JPA/Hibernate) | ✅ | `RuleHotReloadIT`, `RulesApiIT`, `RuleValidationTest` |
-| D10 | Spring AI + Groq rule drafting | ⏳ | |
-| D11 | Backtesting drafted rules | ⏳ | |
-| D12 | Tool-calling incident copilot | ⏳ | |
+| D10 | Spring AI + Groq rule drafting | ✅ (mocked-LLM tests; live run needs `GROQ_API_KEY`) | `RuleDraftValidatorTest`, `RuleDraftServiceTest`, [LLM design](docs/llm-design.md) |
+| D11 | Backtesting drafted rules | ✅ | `BacktestServiceTest`, `BacktestServiceIT` |
+| D12 | Tool-calling incident copilot | ✅ (mocked-LLM tests) | `IncidentDebouncerTest` (50 alerts → 1 call), `CopilotToolsReadOnlyTest` |
 | D13 | React dashboard | ⏳ | |
 | D14 | Docker | ✅ partial | `infra/`, `limit-engine/Dockerfile` |
