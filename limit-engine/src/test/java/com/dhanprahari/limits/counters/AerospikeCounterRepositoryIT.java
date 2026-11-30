@@ -45,7 +45,9 @@ class AerospikeCounterRepositoryIT extends AerospikeTestSupport {
 
     @AfterAll
     static void close() {
-        client.close();
+        if (client != null) {
+            client.close();
+        }
     }
 
     @Test

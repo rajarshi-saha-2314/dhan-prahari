@@ -1,5 +1,8 @@
 package com.dhanprahari.limits;
 
+import com.aerospike.client.AerospikeClient;
+import com.aerospike.client.AerospikeException;
+import com.aerospike.client.policy.ClientPolicy;
 import java.time.Duration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -27,6 +30,31 @@ public abstract class AerospikeTestSupport {
 
     static {
         AEROSPIKE.start();
+        awaitClientCanConnect();
+    }
+
+    /**
+     * The "service ready" log line can precede the node accepting clients by a few hundred ms
+     * ("Node ... is not yet fully initialized"), so wait until a real client connects. Without this,
+     * whichever IT runs first can fail depending on test order and machine speed (seen on CI).
+     */
+    private static void awaitClientCanConnect() {
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (true) {
+            try (AerospikeClient probe = new AerospikeClient(new ClientPolicy(), aerospikeHost(), aerospikePort())) {
+                return;
+            } catch (AerospikeException e) {
+                if (System.nanoTime() > deadline) {
+                    throw new IllegalStateException("Aerospike container never accepted clients", e);
+                }
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+            }
+        }
     }
 
     protected static String aerospikeHost() {
