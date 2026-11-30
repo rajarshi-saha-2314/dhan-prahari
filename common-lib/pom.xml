@@ -12,4 +12,12 @@
 
     <!-- Plain library jar (no Boot repackage): shared event records, DTOs, Decision, ReasonCode, Money. -->
     <artifactId>common-lib</artifactId>
+
+    <dependencies>
+        <!-- Constraint annotations on the shared request DTOs; the implementation comes from each service. -->
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
+    </dependencies>
 </project>
