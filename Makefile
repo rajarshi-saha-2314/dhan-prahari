@@ -18,9 +18,11 @@ ENV_FILE     := $(if $(wildcard .env),--env-file .env,)
 COMPOSE      := docker compose $(ENV_FILE) -f infra/docker-compose.yml
 COMPOSE_LITE := $(COMPOSE) -f infra/docker-compose.lite.yml
 WAIT         := --wait --wait-timeout 300
+# Label for the k6 summary file: make load-test RUN=baseline-1 -> load-tests/results/authorize-baseline-1.json
+RUN          ?= latest
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-lite down clean ps stats build test load-test train-model tunnel
+.PHONY: help up up-lite down clean ps stats build test bench-up bench-reset load-test train-model tunnel
 
 help:
 	@echo DhanPrahari targets:
@@ -31,7 +33,9 @@ help:
 	@echo   ps / stats   container status / one-shot memory+CPU usage
 	@echo   build        compile and package all modules, skip tests
 	@echo   test         full build with unit + integration tests and JaCoCo reports
-	@echo   load-test    k6 against limit-engine directly (Phase 2)
+	@echo   bench-up     package limit-engine, start ONLY Aerospike (full profile) + limit-engine in Docker
+	@echo   bench-reset  truncate the Aerospike counter set so every benchmark run starts empty
+	@echo   load-test    k6 against limit-engine directly, e.g. make load-test RUN=baseline-1
 	@echo   train-model  train + export the ONNX risk model (Phase 6)
 	@echo   tunnel       ngrok tunnel to api-gateway only (Phase 8)
 
@@ -41,11 +45,12 @@ up:
 up-lite:
 	$(COMPOSE_LITE) up -d $(WAIT)
 
+# --profile apps so application containers are stopped too, not left running.
 down:
-	$(COMPOSE) down
+	$(COMPOSE) --profile apps down
 
 clean:
-	$(COMPOSE) down -v --remove-orphans
+	$(COMPOSE) --profile apps down -v --remove-orphans
 	$(MVNW) -B -q clean
 
 ps:
@@ -60,8 +65,17 @@ build:
 test:
 	$(MVNW) -B verify
 
+# Benchmark topology (docs/benchmarks.md): only Aerospike + limit-engine run, so nothing else competes
+# for the Docker VM's CPUs. k6 runs on the host and calls limit-engine directly, never through ngrok.
+bench-up:
+	$(MVNW) -B -q -pl limit-engine -am -DskipTests package
+	$(COMPOSE) --profile apps up -d --build $(WAIT) aerospike limit-engine
+
+bench-reset:
+	$(COMPOSE) exec -T aerospike asinfo -v "truncate:namespace=limits;set=acct_counters"
+
 load-test:
-	@echo load-test is implemented in Phase 2 (load-tests/k6/authorize.js).
+	k6 run --summary-export load-tests/results/authorize-$(RUN).json load-tests/k6/authorize.js
 
 train-model:
 	@echo train-model is implemented in Phase 6 (risk-model, uv + Python 3.13).

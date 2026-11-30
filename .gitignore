@@ -29,5 +29,8 @@ node_modules/
 dist/
 .vercel/
 
+# ---- k6: commit the JSON summaries, not the raw console logs (progress-bar spam, MBs) ----
+load-tests/results/*.txt
+
 # ---- ngrok ----
 infra/ngrok/ngrok.local.yml
