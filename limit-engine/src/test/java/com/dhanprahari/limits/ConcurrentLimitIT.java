@@ -41,7 +41,7 @@ import org.springframework.boot.test.context.SpringBootTest;
         "limits.rules.seed-file=classpath:rules/concurrency-rules.json",
         "limits.aerospike.socket-timeout=2s",
         "limits.aerospike.total-timeout=5s"})
-class ConcurrentLimitIT extends AerospikeTestSupport {
+class ConcurrentLimitIT extends IntegrationTestSupport {
 
     private static final int REQUESTS = 200;
     private static final long SIX_THOUSAND_RUPEES = 600_000L;

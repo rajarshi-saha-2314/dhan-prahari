@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.dhanprahari.limits.counters.CounterStoreBusyException;
 import com.dhanprahari.limits.counters.CounterStoreUnavailableException;
 import com.dhanprahari.limits.counters.WindowCalculator;
+import com.dhanprahari.limits.kafka.DecisionPublisher;
 import com.dhanprahari.limits.rules.RuleEvaluator;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,8 @@ class AuthorizeControllerTest {
     private MockMvc mockMvc;
     @MockitoBean
     private RuleEvaluator evaluator;
+    @MockitoBean
+    private DecisionPublisher decisionPublisher;
 
     @Test
     void counterStoreOutageFailsClosedWith503ProblemDetail() throws Exception {

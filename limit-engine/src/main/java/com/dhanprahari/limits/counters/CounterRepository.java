@@ -20,6 +20,14 @@ public interface CounterRepository {
     CounterResult tryConsume(String accountId, Channel channel, long amountPaise, List<CounterLimit> limits, Instant now);
 
     /**
+     * Compensation: give back {@code amountPaise} to the day/month windows (total + channel) that the
+     * transaction decided at {@code decidedAt} was counted in. Windows already trimmed (older than
+     * yesterday / last month) are skipped. Velocity is NOT released: it counts attempts, which still happened.
+     * Not idempotent on its own; callers de-duplicate (see compensation.IdempotentEventHandler).
+     */
+    void release(String accountId, Channel channel, long amountPaise, Instant decidedAt);
+
+    /**
      * @param applied true if the transaction was counted (every limit held)
      * @param before  value of each requested counter immediately before this transaction
      */

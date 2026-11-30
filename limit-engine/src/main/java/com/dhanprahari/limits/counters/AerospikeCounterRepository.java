@@ -7,6 +7,7 @@ import com.aerospike.client.Key;
 import com.aerospike.client.Operation;
 import com.aerospike.client.Record;
 import com.aerospike.client.ResultCode;
+import com.aerospike.client.policy.RecordExistsAction;
 import com.aerospike.client.cdt.ListOrder;
 import com.aerospike.client.cdt.ListPolicy;
 import com.aerospike.client.cdt.ListReturnType;
@@ -137,6 +138,43 @@ public class AerospikeCounterRepository implements CounterRepository {
             before.put(counters.get(i), record.getLong(readBinName(i)));
         }
         return new CounterResult(record.getBoolean(ALLOWED), before);
+    }
+
+    @Override
+    public void release(String accountId, Channel channel, long amountPaise, Instant decidedAt) {
+        Windows w = windowCalculator.windowsAt(decidedAt);
+        WritePolicy policy = new WritePolicy(writePolicy);
+        policy.recordExistsAction = RecordExistsAction.UPDATE_ONLY; // never create a record just to release
+        try {
+            client.operate(policy, new Key(namespace, set, accountId),
+                    releaseWrite(DAY_BIN, w.dayKey(), channel, amountPaise),
+                    releaseWrite(MONTH_BIN, w.monthKey(), channel, amountPaise));
+        } catch (AerospikeException.Timeout | AerospikeException.Connection
+                 | AerospikeException.InvalidNode | AerospikeException.Backoff e) {
+            throw new CounterStoreUnavailableException("Aerospike unavailable: " + e.getMessage(), e);
+        } catch (AerospikeException e) {
+            if (e.getResultCode() != ResultCode.KEY_NOT_FOUND_ERROR) {
+                throw e;
+            }
+            // Record expired or never existed: nothing left to release.
+        }
+    }
+
+    /**
+     * Decrements the total and channel keys of one window, but ONLY keys that still exist. A plain map
+     * increment would re-create an already-trimmed window with a negative value (Aerospike's UPDATE_ONLY
+     * flag does not apply to increment), silently granting extra limit. Skipped entirely if the bin is absent.
+     */
+    private static Operation releaseWrite(String bin, String windowKey, Channel channel, long amount) {
+        Exp decremented = decrementIfPresent(Windows.channelKey(windowKey, channel.name()), amount,
+                decrementIfPresent(windowKey, amount, Exp.mapBin(bin)));
+        return ExpOperation.write(bin, Exp.build(Exp.cond(Exp.binExists(bin), decremented, Exp.unknown())),
+                ExpWriteFlags.EVAL_NO_FAIL);
+    }
+
+    private static Exp decrementIfPresent(String key, long amount, Exp map) {
+        Exp present = Exp.eq(MapExp.getByKey(MapReturnType.COUNT, Exp.Type.INT, Exp.val(key), map), Exp.val(1));
+        return Exp.cond(present, MapExp.increment(MAP_POLICY, Exp.val(key), Exp.val(-amount), map), map);
     }
 
     private static CounterResult deniedOnNewAccount(List<Counter> counters) {

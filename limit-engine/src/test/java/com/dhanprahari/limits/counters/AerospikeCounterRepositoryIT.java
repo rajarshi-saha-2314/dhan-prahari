@@ -169,6 +169,41 @@ class AerospikeCounterRepositoryIT extends AerospikeTestSupport {
         assertThat(stored(account)).isNull(); // removing the only (scratch) bin leaves no record
     }
 
+    @Test
+    void releaseGivesBackTotalAndChannelAmountsForTheOriginalWindows() {
+        String account = newAccount();
+        repository.tryConsume(account, Channel.UPI, 600_000L, List.of(), T0);
+        repository.tryConsume(account, Channel.UPI, 100_000L, List.of(), T0);
+
+        repository.release(account, Channel.UPI, 600_000L, T0);
+
+        assertThat(dayMap(account)).isEqualTo(Map.of("20261130", 100_000L, "20261130|UPI", 100_000L));
+        assertThat(stored(account).getMap(AerospikeCounterRepository.MONTH_BIN))
+                .isEqualTo(Map.of("202611", 100_000L, "202611|UPI", 100_000L));
+        assertThat(minuteList(account)).hasSize(2); // velocity counts attempts: not released
+    }
+
+    @Test
+    void releaseForATrimmedDayDoesNotRecreateItWithANegativeValue() {
+        String account = newAccount();
+        repository.tryConsume(account, Channel.UPI, 500L, List.of(), T0);
+        Instant threeDaysLater = T0.plusSeconds(3 * 24 * 3600);
+        repository.tryConsume(account, Channel.UPI, 700L, List.of(), threeDaysLater); // trims 30 Nov
+
+        repository.release(account, Channel.UPI, 500L, T0);
+
+        assertThat(dayMap(account)).doesNotContainKey("20261130").containsEntry("20261203", 700L);
+    }
+
+    @Test
+    void releaseForAnUnknownAccountIsANoOp() {
+        String account = newAccount();
+
+        repository.release(account, Channel.UPI, 500L, T0);
+
+        assertThat(stored(account)).isNull();
+    }
+
     private static CounterResult consumeAt(String account, List<CounterLimit> limits, Instant at) {
         return repository.tryConsume(account, Channel.UPI, 600_000L, limits, at);
     }
