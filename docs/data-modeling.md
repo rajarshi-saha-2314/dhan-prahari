@@ -50,6 +50,25 @@ a day would release again — acceptable for this scope, noted as a known limit.
   outcome SUCCESS|FAILED|REVERSED, decidedAt, occurredAt). `decidedAt` lets compensation hit the same windows.
 - `limit.rules` (compacted, key = ruleId): the rule JSON (`contracts/rule-schema.json`); null value = deleted.
 
+## Cassandra (history-service), keyspace `dhanprahari`
+
+Query-first: one table per access pattern, data duplicated on purpose (`history-service/src/main/resources/cql/schema.cql`).
+
+| Table | Partition key | Clustering | Serves |
+|---|---|---|---|
+| `txns_by_account` | `(account_id, yyyymm)` | `ts DESC, txn_id` | monthly statement, newest first |
+| `txns_by_merchant` | `(merchant_id, yyyymmdd)` | `ts DESC, txn_id` | merchant's day |
+
+- **Bounded partitions:** an account's whole history in one partition would grow forever; one account-month
+  stays small, and a statement page is a single-partition read. Merchants are bucketed by day because a hot
+  merchant could overflow a month.
+- **Idempotent ingest without a dedupe table:** every write is an upsert on the primary key, so a redelivered
+  event rewrites identical values. Decision and outcome update different columns of the same row, so their
+  order does not matter (an outcome can arrive first).
+- **No counter tables:** Cassandra counters are not idempotent (a redelivery double counts), so aggregates
+  are computed in Kafka Streams instead.
+- **Paging:** the driver's opaque paging state is returned as `nextPageToken`; no OFFSET scans.
+
 ## Postgres (rules-service)
 
 - `limit_rule(rule_id PK, current_version, active, updated_at)`: current state.

@@ -55,7 +55,7 @@ curl -X POST localhost:8086/simulator/start -H 'Content-Type: application/json' 
 | D2 | Aerospike atomic sliding-window counters | ✅ | `ConcurrentLimitIT`, `SlidingWindowTest`, `AerospikeCounterRepositoryIT` |
 | D3 | In-process ONNX fraud scoring (LightGBM) | ⏳ | |
 | D4 | Async Kafka pipelines, idempotent compensation | ✅ | `CompensationIdempotencyIT`, `DecisionPublishIT` |
-| D5 | Cassandra history | ⏳ | |
+| D5 | Cassandra history | ✅ | `HistoryIngestIT` (duplicates, out-of-order, paging), statement API |
 | D6 | k6 2,000+ TPS, p99 < 15 ms | ⚠️ partial: ~1,995 req/s sustained at ≤0.01% errors, p50 ~3 ms, but **p99 58–63 ms** (target not met on this laptop) | [`docs/benchmarks.md`](docs/benchmarks.md) |
 | D7 | Kafka Streams + Redis real-time analytics | ⏳ | |
 | D8 | Anomaly alerts | ⏳ | |
