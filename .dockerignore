@@ -1,0 +1,3 @@
+# Build context is the repo root, but images only need the packaged service jars.
+**
+!*/target/*-0.1.0-SNAPSHOT.jar

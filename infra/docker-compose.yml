@@ -6,6 +6,21 @@
 # All host ports bind to 127.0.0.1: infra is never reachable from the LAN; only api-gateway is ever tunnelled (Phase 8).
 name: dhanprahari
 
+# Shared settings for the Spring services (profile "apps"; built from the repo-root Dockerfile).
+x-app: &app
+  profiles: ["apps"]
+  mem_limit: 512m
+  restart: unless-stopped
+x-app-env: &app-env
+  JAVA_OPTS: "-Xms128m -Xmx256m -XX:+UseG1GC"
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+  SPRING_DATA_REDIS_HOST: redis
+x-port-check: &port-check
+  interval: 5s
+  timeout: 3s
+  retries: 36
+  start_period: 20s
+
 services:
 
   kafka:
@@ -137,6 +152,7 @@ services:
         condition: service_healthy
     environment:
       LIMITS_AEROSPIKE_HOST: aerospike
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       # G1 must be explicit: with mem_limit < ~1.8 GB, JVM container ergonomics silently pick Serial GC,
       # whose stop-the-world pauses wrecked the Phase 2 baseline (docs/benchmarks.md).
       JAVA_OPTS: ${LIMIT_ENGINE_JAVA_OPTS:--Xms1g -Xmx1g -XX:+UseG1GC}
@@ -150,6 +166,93 @@ services:
       timeout: 3s
       retries: 24
       start_period: 15s
+
+  rules-service:
+    <<: *app
+    build: { context: .., args: { MODULE: rules-service } }
+    image: dhanprahari/rules-service:dev
+    depends_on: { postgres: { condition: service_healthy }, kafka-init: { condition: service_completed_successfully } }
+    environment:
+      <<: *app-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-rules}
+      POSTGRES_USER: ${POSTGRES_USER:-dhanprahari}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+    healthcheck: { <<: *port-check, test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8082"] }
+
+  history-service:
+    <<: *app
+    build: { context: .., args: { MODULE: history-service } }
+    image: dhanprahari/history-service:dev
+    depends_on: { cassandra: { condition: service_healthy }, kafka-init: { condition: service_completed_successfully } }
+    environment:
+      <<: *app-env
+      SPRING_CASSANDRA_CONTACT_POINTS: cassandra:9042
+      SPRING_CASSANDRA_LOCAL_DATACENTER: dc1
+    healthcheck: { <<: *port-check, test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8083"] }
+
+  dashboard-api:
+    <<: *app
+    build: { context: .., args: { MODULE: dashboard-api } }
+    image: dhanprahari/dashboard-api:dev
+    depends_on: { redis: { condition: service_healthy }, kafka-init: { condition: service_completed_successfully } }
+    environment:
+      <<: *app-env
+      DASHBOARD_CORS_ALLOWED_ORIGINS: http://localhost:5173
+    healthcheck: { <<: *port-check, test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8084"] }
+
+  analytics-streams:
+    <<: *app
+    build: { context: .., args: { MODULE: analytics-streams } }
+    image: dhanprahari/analytics-streams:dev
+    depends_on: { redis: { condition: service_healthy }, kafka-init: { condition: service_completed_successfully } }
+    environment:
+      <<: *app-env
+      SPRING_KAFKA_STREAMS_STATE_DIR: /app/state
+
+  ai-copilot-service:
+    <<: *app
+    build: { context: .., args: { MODULE: ai-copilot-service } }
+    image: dhanprahari/ai-copilot-service:dev
+    depends_on: { redis: { condition: service_healthy }, kafka-init: { condition: service_completed_successfully } }
+    environment:
+      <<: *app-env
+      # Secret only from the repo-root .env (make passes --env-file .env); never baked into an image.
+      GROQ_API_KEY: ${GROQ_API_KEY:-not-configured}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
+      COPILOT_RULES_SERVICE_URL: http://rules-service:8082
+      COPILOT_DASHBOARD_API_URL: http://dashboard-api:8084
+    healthcheck: { <<: *port-check, test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8085"] }
+
+  txn-simulator:
+    <<: *app
+    build: { context: .., args: { MODULE: txn-simulator } }
+    image: dhanprahari/txn-simulator:dev
+    depends_on: { limit-engine: { condition: service_healthy }, kafka-init: { condition: service_completed_successfully } }
+    environment:
+      <<: *app-env
+      SIMULATOR_LIMIT_ENGINE_URL: http://limit-engine:8081
+    healthcheck: { <<: *port-check, test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8086"] }
+
+  # The ONLY service meant to face the internet (via ngrok); everything else binds to the compose network.
+  api-gateway:
+    <<: *app
+    build: { context: .., args: { MODULE: api-gateway } }
+    image: dhanprahari/api-gateway:dev
+    depends_on: { redis: { condition: service_healthy } }
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      JAVA_OPTS: "-Xms128m -Xmx256m -XX:+UseG1GC"
+      REDIS_HOST: redis
+      DASHBOARD_API_URL: http://dashboard-api:8084
+      RULES_SERVICE_URL: http://rules-service:8082
+      HISTORY_SERVICE_URL: http://history-service:8083
+      SIMULATOR_URL: http://txn-simulator:8086
+      COPILOT_URL: http://ai-copilot-service:8085
+      GATEWAY_JWT_SECRET: ${GATEWAY_JWT_SECRET:-dev-only-secret-change-me-at-least-32-bytes!!}
+      DEMO_ANALYST_PASSWORD: ${DEMO_ANALYST_PASSWORD:-analyst-demo}
+      GATEWAY_CORS_ORIGINS: ${GATEWAY_CORS_ORIGINS:-http://localhost:5173}
+    healthcheck: { <<: *port-check, test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"] }
 
 volumes:
   kafka-data:

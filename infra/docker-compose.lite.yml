@@ -27,3 +27,9 @@ services:
 
   postgres:
     mem_limit: 256m
+
+  # Everyday full-stack runs (make up-all): limit-engine needs no benchmark-sized heap.
+  limit-engine:
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx384m -XX:+UseG1GC"
+    mem_limit: 640m

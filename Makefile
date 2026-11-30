@@ -22,12 +22,13 @@ WAIT         := --wait --wait-timeout 300
 RUN          ?= latest
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-lite down clean ps stats build test bench-up bench-reset load-test train-model tunnel
+.PHONY: help up up-lite up-all down clean ps stats build test bench-up bench-reset load-test train-model tunnel
 
 help:
 	@echo DhanPrahari targets:
 	@echo   up           start FULL infra profile (benchmarks) and wait until healthy
 	@echo   up-lite      start LITE infra profile (memory-capped dev) and wait until healthy
+	@echo   up-all       package everything, start infra + ALL services in Docker (one command)
 	@echo   down         stop infra, keep data volumes
 	@echo   clean        stop infra, DELETE data volumes, mvn clean
 	@echo   ps / stats   container status / one-shot memory+CPU usage
@@ -64,6 +65,12 @@ build:
 
 test:
 	$(MVNW) -B verify
+
+# Whole system in one command: package all services, then infra (lite) + every Spring service in Docker.
+# Open http://localhost:8080 via the dashboard (cd dashboard && npm run dev -> http://localhost:5173).
+up-all:
+	$(MVNW) -B -q -DskipTests package
+	$(COMPOSE_LITE) --profile apps up -d --build $(WAIT)
 
 # Benchmark topology (docs/benchmarks.md): only Aerospike + limit-engine run, so nothing else competes
 # for the Docker VM's CPUs. k6 runs on the host and calls limit-engine directly, never through ngrok.
