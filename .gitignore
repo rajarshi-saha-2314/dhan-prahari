@@ -1,0 +1,33 @@
+# ---- Secrets: only .env.example is ever committed ----
+.env
+.env.*
+!.env.example
+
+# ---- Java / Maven ----
+target/
+*.class
+*.log
+.mvn/wrapper/maven-wrapper.jar
+
+# ---- IDEs / OS ----
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# ---- Python (risk-model) ----
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+risk-model/data/*
+!risk-model/data/sample/
+
+# ---- Node (dashboard) ----
+node_modules/
+dist/
+.vercel/
+
+# ---- ngrok ----
+infra/ngrok/ngrok.local.yml

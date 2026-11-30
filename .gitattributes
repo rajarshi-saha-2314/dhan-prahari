@@ -1,0 +1,8 @@
+# Shell scripts run inside Linux containers / CI runners: a CRLF line ending breaks them
+# ("/bin/sh^M: bad interpreter"), so force LF regardless of the developer's core.autocrlf.
+* text=auto
+*.sh   text eol=lf
+mvnw   text eol=lf
+*.cmd  text eol=crlf
+*.conf text eol=lf
+*.onnx binary
