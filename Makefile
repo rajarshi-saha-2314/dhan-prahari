@@ -77,8 +77,10 @@ bench-reset:
 load-test:
 	k6 run --summary-export load-tests/results/authorize-$(RUN).json load-tests/k6/authorize.js
 
+# Trains LightGBM, exports ONNX into limit-engine/src/main/resources/ml and rewrites the parity fixtures.
+# Tip: set UV_PROJECT_ENVIRONMENT to a folder outside OneDrive (see docs/ml-model-card.md).
 train-model:
-	@echo train-model is implemented in Phase 6 (risk-model, uv + Python 3.13).
+	cd risk-model && uv run python train.py
 
 tunnel:
 	@echo tunnel is implemented in Phase 8 (ngrok, api-gateway:8080 only).
