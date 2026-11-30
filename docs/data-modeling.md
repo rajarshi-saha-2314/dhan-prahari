@@ -69,6 +69,19 @@ Query-first: one table per access pattern, data duplicated on purpose (`history-
   are computed in Kafka Streams instead.
 - **Paging:** the driver's opaque paging state is returned as `nextPageToken`; no OFFSET scans.
 
+## Redis (analytics-streams writes, dashboard-api reads)
+
+| Key | Type | Content |
+|---|---|---|
+| `metrics:tps` | hash | latest 10 s window: `windowStart`, `ALL`, `ALLOW`, `DENY`, `FLAG` counts |
+| `metrics:bank:{bank}` / `metrics:banks` | hash / set | latest 1 min window per bank: `total`, `failed`, `rate` |
+| `metrics:flagrate` | hash | latest 1 min window: `total`, `flagged`, `rate` |
+| `metrics:merchants:{yyyyMMddHHmm}` + `metrics:merchants:latest` | zset (TTL 1 h) + string | merchant → count |
+| `alerts:recent`, `incidents:recent` | list (capped) | newest-first JSON events |
+| `review:queue` / `review:labels` | list (capped 500) / hash | flagged decisions / analyst labels (FRAUD, LEGIT) |
+
+Values are written as the window's current aggregate (SET, not INCR), so a re-emitted Streams update is idempotent.
+
 ## Postgres (rules-service)
 
 - `limit_rule(rule_id PK, current_version, active, updated_at)`: current state.

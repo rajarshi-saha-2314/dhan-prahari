@@ -34,6 +34,9 @@ milliseconds. Everything else (history, analytics, compensation, alerts, AI) run
 - **In-process ML**: a LightGBM model exported to ONNX runs inside limit-engine (p99 0.16 ms per score). Its
   features come from the counters the same atomic `operate()` already read — zero extra I/O. It can only
   escalate ALLOW → FLAG (review), never block on its own. [Model card](docs/ml-model-card.md).
+- **Real-time analytics**: a Kafka Streams app computes windowed TPS, flag rate, top merchants and per-bank failure
+  rates into Redis; dashboard-api serves them and pushes them over SSE. A bank whose closed 1-minute windows
+  exceed baseline × 3 (with minimum volume) for 2 windows in a row raises an alert with a stable incident id.
 - **Hot-reloadable rules**: rules-service (JPA/Hibernate + Postgres, versions + audit, JSON-Schema validated)
   publishes to a **compacted** `limit.rules` topic; every engine replays it with its own consumer group and
   swaps its whole rule set atomically — no restart.
@@ -60,8 +63,8 @@ curl -X POST localhost:8086/simulator/start -H 'Content-Type: application/json' 
 | D4 | Async Kafka pipelines, idempotent compensation | ✅ | `CompensationIdempotencyIT`, `DecisionPublishIT` |
 | D5 | Cassandra history | ✅ | `HistoryIngestIT` (duplicates, out-of-order, paging), statement API |
 | D6 | k6 2,000+ TPS, p99 < 15 ms | ⚠️ partial: ~1,995 req/s sustained at ≤0.01% errors, p50 ~3 ms, but **p99 58–63 ms** (target not met on this laptop) | [`docs/benchmarks.md`](docs/benchmarks.md) |
-| D7 | Kafka Streams + Redis real-time analytics | ⏳ | |
-| D8 | Anomaly alerts | ⏳ | |
+| D7 | Kafka Streams + Redis real-time analytics | ✅ | `TopologyTest` (TopologyTestDriver), `DashboardApiIT`, `SseStreamTest` |
+| D8 | Anomaly alerts | ✅ | `AnomalyDetectionTest`, `TopologyTest.bankOutageRaisesAnAlertOnlyForTheFailingBank` |
 | D9 | Hot-reloadable rules (JPA/Hibernate) | ✅ | `RuleHotReloadIT`, `RulesApiIT`, `RuleValidationTest` |
 | D10 | Spring AI + Groq rule drafting | ⏳ | |
 | D11 | Backtesting drafted rules | ⏳ | |
