@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dhanprahari.local/contracts/rule-schema.json",
+  "title": "LimitRule",
+  "description": "One limit rule. Used by rules-service (API validation) and ai-copilot-service (LLM output validation). Mirrors limit-engine RuleFactory.",
+  "type": "object",
+  "required": ["ruleId", "type"],
+  "additionalProperties": false,
+  "properties": {
+    "ruleId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+    "type": { "enum": ["AMOUNT_PER_DAY", "AMOUNT_PER_MONTH", "VELOCITY", "MERCHANT_CATEGORY"] },
+    "channel": { "enum": ["UPI", "WALLET", "AEPS", "BILL"] },
+    "limitPaise": { "type": "integer", "minimum": 1 },
+    "maxCount": { "type": "integer", "minimum": 1 },
+    "windowMinutes": { "type": "integer", "minimum": 1, "maximum": 60 },
+    "blockedCategories": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[0-9]{4}$" }
+    },
+    "enabled": { "type": "boolean" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "enum": ["AMOUNT_PER_DAY", "AMOUNT_PER_MONTH"] } } },
+      "then": {
+        "required": ["limitPaise"],
+        "not": { "anyOf": [ { "required": ["maxCount"] }, { "required": ["windowMinutes"] }, { "required": ["blockedCategories"] } ] }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "VELOCITY" } } },
+      "then": {
+        "required": ["maxCount", "windowMinutes"],
+        "not": { "anyOf": [ { "required": ["channel"] }, { "required": ["limitPaise"] }, { "required": ["blockedCategories"] } ] }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "MERCHANT_CATEGORY" } } },
+      "then": {
+        "required": ["blockedCategories"],
+        "not": { "anyOf": [ { "required": ["channel"] }, { "required": ["limitPaise"] }, { "required": ["maxCount"] }, { "required": ["windowMinutes"] } ] }
+      }
+    }
+  ]
+}
