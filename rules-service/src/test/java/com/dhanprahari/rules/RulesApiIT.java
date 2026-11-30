@@ -53,6 +53,9 @@ class RulesApiIT extends RulesTestSupport {
                 .andExpect(jsonPath("$.audit[0].action").value("UPDATED"))
                 .andExpect(jsonPath("$.audit[0].actor").value("bob"))
                 .andExpect(jsonPath("$.audit[1].action").value("CREATED"));
+        mockMvc.perform(get("/rules/changes").param("minutes", "5"))
+                .andExpect(jsonPath("$[?(@.ruleId == '" + id + "')].action").value(
+                        org.hamcrest.Matchers.contains("UPDATED", "CREATED")));
         mockMvc.perform(delete("/rules/" + id).header("X-Actor", "carol")).andExpect(status().isNoContent());
         mockMvc.perform(get("/rules/" + id)).andExpect(jsonPath("$.active").value(false));
 

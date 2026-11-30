@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
@@ -34,6 +35,12 @@ public class RuleController {
     @GetMapping
     public List<RuleView> list() {
         return service.listActive();
+    }
+
+    /** {@code GET /rules/changes?minutes=60}: recent rule changes across all rules, newest first. */
+    @GetMapping("/changes")
+    public List<RuleService.AuditView> changes(@RequestParam(defaultValue = "60") int minutes) {
+        return service.recentChanges(Math.max(1, Math.min(minutes, 7 * 24 * 60)));
     }
 
     @GetMapping("/{ruleId}")

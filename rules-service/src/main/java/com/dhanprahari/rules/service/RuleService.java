@@ -83,6 +83,14 @@ public class RuleService {
         return rules.findByActiveTrueOrderByRuleId().stream().map(this::currentView).toList();
     }
 
+    /** Audit entries across all rules in the last {@code minutes} (read-only; used by the incident copilot). */
+    @Transactional(readOnly = true)
+    public List<AuditView> recentChanges(int minutes) {
+        return audit.findByAtAfterOrderByAtDesc(clock.instant().minusSeconds(60L * minutes)).stream()
+                .map(a -> new AuditView(a.getRuleId(), a.getVersion(), a.getAction(), a.getActor(), a.getAt()))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public RuleDetails get(String ruleId) {
         LimitRuleEntity rule = rules.findById(ruleId).orElseThrow(() -> new RuleNotFoundException(ruleId));
