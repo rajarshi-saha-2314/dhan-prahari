@@ -1,79 +1,126 @@
 # DhanPrahari
 
-Real-time transaction **limit and risk authorization** for a payments bank. Before a UPI / wallet / AePS /
-bill payment proceeds, `POST /authorize` answers *"is this account allowed to do this right now?"* in
-milliseconds. Everything else (history, analytics, compensation, alerts, AI) runs asynchronously over Kafka.
+**Real-time transaction limit and risk authorization for a payments bank.** Before a UPI / wallet / AePS / bill
+payment proceeds, `POST /authorize` answers *"is this account allowed to do this right now?"* in milliseconds,
+atomically, under concurrency. Everything else — history, analytics, compensation, alerts, AI — runs
+asynchronously over Kafka.
 
-> Work in progress: see the [status table](#resume-claims--evidence) for what is built and proven.
+> **Decision path is synchronous; everything else is asynchronous.** No database other than Aerospike, no
+> Kafka round trip and no LLM ever sits on the authorization path.
 
 ## Architecture
 
 ```
-                    sync (critical path)                         async (Kafka)
- payment ──► limit-engine ──► Aerospike: ONE atomic operate()   ──► txn.decisions ──► history / analytics
- system       POST /authorize   (read windows + check + increment)
-   ▲                │
-   │                └── decision in ms (ALLOW / DENY + reasons)
-   │
-   └── txn-simulator ──► txn.outcomes (SUCCESS/FAILED/REVERSED) ──► limit-engine compensation
-                                                                   (idempotent: releases limit once)
+                        SYNCHRONOUS (critical path)
+  payment system ──POST /authorize──► limit-engine ──ONE atomic operate()──► Aerospike
+  (txn-simulator)         ▲            │  rules (hot-reloaded)                (sliding-window counters)
+        │                 │            │  in-process ONNX fraud model (FLAG)
+        │       ALLOW/DENY/FLAG ◄──────┘
+        │                              │ fire-and-forget
+        │                              ▼
+        │                       Kafka: txn.decisions, txn.flags
+        └──► Kafka: txn.outcomes ──────┤      ASYNCHRONOUS
+                                       ├──► limit-engine compensation (FAILED/REVERSED → release limit, once)
+                                       ├──► history-service ──► Cassandra (statements, merchant views)
+                                       ├──► analytics-streams (Kafka Streams) ──► Redis + alerts
+                                       │                                           │
+   rules-service (JPA/Postgres) ──► limit.rules (compacted) ──► every limit-engine (hot reload)
+                                       │                                           ▼
+   ai-copilot-service (Groq) ◄── alerts ── read-only tools ──► incident.summaries ──► dashboard-api (SSE)
+                                                                                       ▲
+   React dashboard ──► api-gateway (JWT roles, rate limit, CORS; /authorize never exposed) ─┘
 ```
 
-**Key design decisions** (details in [`docs/`](docs/)):
-- **One Aerospike `operate()` per authorize**: read all counters, decide once into a scratch bin, guarded
-  writes, under the record lock. 200 concurrent ₹6k requests against ₹10k → exactly 1 allowed.
-  [ADR 0002](docs/adr/0002-atomic-counters-single-operate.md), [data model](docs/data-modeling.md).
-- **Sliding windows**: IST calendar day/month maps (total + per-channel keys) and velocity as an ordered list
-  of epoch minutes, trimmed in the same call.
-- **Fail closed**: Aerospike timeout or hot-key rejection → 503, nothing counted. No client retries on the
-  counter write (not idempotent).
-- **Async never blocks sync**: decisions are published fire-and-forget; Kafka being down cannot fail an
-  authorization (bounded by `max.block.ms`).
-- **Idempotent compensation**: FAILED / REVERSED outcomes release the limit exactly once (event-id claim with
-  Aerospike CREATE_ONLY + 24 h TTL), even when Kafka redelivers.
-- **In-process ML**: a LightGBM model exported to ONNX runs inside limit-engine (p99 0.16 ms per score). Its
-  features come from the counters the same atomic `operate()` already read — zero extra I/O. It can only
-  escalate ALLOW → FLAG (review), never block on its own. [Model card](docs/ml-model-card.md).
-- **Real-time analytics**: a Kafka Streams app computes windowed TPS, flag rate, top merchants and per-bank failure
-  rates into Redis; dashboard-api serves them and pushes them over SSE. A bank whose closed 1-minute windows
-  exceed baseline × 3 (with minimum volume) for 2 windows in a row raises an alert with a stable incident id.
-- **AI with guardrails** (Groq via Spring AI): plain English → schema-validated rule JSON (one retry with the errors
-  fed back, otherwise rejected) → 24 h backtest → **human approval** publishes it. An incident copilot with
-  read-only tools writes one grounded summary per incident. No LLM ever sits on the authorization path.
-- **One public door**: api-gateway (Spring Cloud Gateway, reactive so SSE streams through) with JWT demo roles
-  (VIEWER / ANALYST), per-user Redis rate limit on the AI routes, CORS, `X-Actor` set from the token (audit
-  can't be spoofed) and deny-by-default — limit-engine's `/authorize` is never routed.
-- **Hot-reloadable rules**: rules-service (JPA/Hibernate + Postgres, versions + audit, JSON-Schema validated)
-  publishes to a **compacted** `limit.rules` topic; every engine replays it with its own consumer group and
-  swaps its whole rule set atomically — no restart.
+| Service | Port | Responsibility |
+|---|---|---|
+| limit-engine | 8081 (internal) | `POST /authorize`: rules + one atomic Aerospike operate + ONNX scoring; publishes decisions; idempotent compensation |
+| rules-service | 8082 | Rule CRUD, immutable versions, audit (JPA/Hibernate + Postgres, Flyway); JSON-Schema validation; compacted `limit.rules` |
+| history-service | 8083 | Kafka → Cassandra (idempotent upserts); paged statement + merchant APIs |
+| dashboard-api | 8084 | Live metrics from Redis, SSE stream, alerts/incidents, ML review queue |
+| ai-copilot-service | 8085 | Groq via Spring AI: plain-English rule drafting + backtest; tool-calling incident copilot |
+| txn-simulator | 8086 | Zipf traffic, scenarios (NORMAL / SALARY_DAY_SPIKE / BANK_OUTAGE), payment outcomes incl. duplicates |
+| analytics-streams | – | Kafka Streams: TPS, flag rate, top merchants, bank failure rates → Redis; anomaly alerts |
+| api-gateway | 8080 (public) | The only public entry point (ngrok): routing incl. SSE, JWT demo roles, Redis rate limit, CORS |
+
+Infra: Kafka 4.2.2 (KRaft), Aerospike CE 8.1, Cassandra 5.0, Redis 8.10, Postgres 18 — all Docker.
+
+## Key design decisions (the interview version)
+
+1. **One Aerospike `operate()` per authorization** — read every counter, decide once into a scratch bin, guarded
+   writes, delete the scratch bin — all under the record lock, one network round trip. 200 concurrent ₹6k
+   requests against a ₹10k limit → exactly 1 allowed, every time. ([ADR 0002](docs/adr/0002-atomic-counters-single-operate.md))
+2. **Sliding windows as data layout**: IST calendar day/month maps with total + per-channel keys
+   (`"20261130"`, `"20261130|UPI"`; lexicographic order lets one range-delete trim old days), velocity as an ordered
+   list of epoch minutes (a range COUNT = "transactions in the last N minutes"). ([data model](docs/data-modeling.md))
+3. **Fail closed, and know which failures are retry-safe**: Aerospike timeout (may be in doubt) and hot-key
+   `KEY_BUSY` (never applied) both → 503 with nothing counted; the client never retries the non-idempotent write.
+4. **Idempotent compensation**: FAILED/REVERSED outcomes claim their event id with an Aerospike CREATE_ONLY write
+   (TTL 24 h) *before* releasing, so Kafka redelivery releases exactly once; releases only touch windows that still exist.
+5. **Idempotency by data model in Cassandra**: every write is a primary-key upsert; decision and outcome fill
+   different columns, so duplicates and out-of-order arrival are harmless. Partitions are bounded
+   (`(account_id, yyyymm)`, `(merchant_id, yyyymmdd)`).
+6. **Hot-reloadable rules**: rules-service publishes after commit to a **compacted** topic; each engine replays
+   it with its own consumer group and swaps the whole rule set atomically. Invalid rules are rejected; the old set stays.
+7. **In-process ML**: LightGBM → ONNX inside limit-engine (p99 0.164 ms/score). Features come from the counters the
+   same operate already read; Java/Python feature parity is tested. The model only escalates ALLOW → FLAG.
+   ([model card](docs/ml-model-card.md))
+8. **Streaming analytics with final-window alerts**: Kafka Streams windows; alerts only on *closed* windows
+   (suppress + grace) with minimum volume and N consecutive breaches, and a stable incident id.
+9. **AI with guardrails**: LLM output must pass the same JSON Schema as the API (one retry with the errors fed back,
+   else rejected); backtest on the last 24 h before a **human** approves; copilot tools are GET-only; one LLM call
+   per incident (Redis `SET NX`). No LLM on the hot path. ([LLM design](docs/llm-design.md))
 
 ## Run it
 
-Prerequisites: Java 21, Docker Desktop, GNU make (k6 for benchmarks).
+Prerequisites: Java 21, Docker Desktop (≥ 7.5 GB for the VM), GNU make, Node 24 (dashboard), uv (model training only).
 
 ```sh
-make up-lite      # Kafka (KRaft), Aerospike, Cassandra, Redis, Postgres — waits until healthy
-make test         # unit + Testcontainers integration tests + JaCoCo
-java -jar limit-engine/target/limit-engine-0.1.0-SNAPSHOT.jar        # :8081
-java -jar txn-simulator/target/txn-simulator-0.1.0-SNAPSHOT.jar      # :8086
-curl -X POST localhost:8086/simulator/start -H 'Content-Type: application/json' -d '{"tps":50,"scenario":"BANK_OUTAGE"}'
+cp .env.example .env          # optional: GROQ_API_KEY=... for the AI features (never committed)
+make up-all                   # builds every service, starts infra + all 8 services (~2-3 min, ~4.7 GiB)
+cd dashboard && npm ci && npm run dev    # http://localhost:5173  (log in as ANALYST / analyst-demo)
+make down                     # stop (data kept); make clean wipes volumes
 ```
+
+Other targets: `make test` (all unit + Testcontainers ITs + JaCoCo), `make up-lite` (infra only),
+`make train-model` (retrain + export ONNX), `make bench-up` + `make load-test RUN=x` (k6 benchmark).
+
+### Demo script (≈ 5 minutes, all from the dashboard)
+1. **Simulator → NORMAL** at 50 TPS. *Live* shows TPS, decisions, bank health, top merchants (SSE, every 2 s).
+2. **Simulator → BANK_OUTAGE.** HDFC's failure rate jumps to ~60%; after two closed 1-minute windows an
+   **anomaly alert** appears on *Alerts* (and, with a Groq key, an **AI incident summary** with the tools it called).
+3. **Review queue**: transactions the ONNX model FLAGGED, with reasons; label them FRAUD / LEGIT.
+4. **Rules & AI**: type *"Limit AePS withdrawals to Rs 5,000 per day"* → validated rule JSON + 24 h backtest →
+   **Approve** → the rule is live in every engine within seconds (no restart).
+5. **Account lookup**: `ACC1` statement from Cassandra, newest first, paged.
 
 ## Resume claims → evidence
 
 | # | Claim | Status | Proof |
 |---|---|---|---|
-| D1 | Millisecond authorization path | ✅ built; latency see D6 | `AuthorizeApiIT` |
+| D1 | Millisecond authorization path | ✅ p50 2.6–3.3 ms at ~2,000 req/s (k6, laptop) | `AuthorizeApiIT`, [benchmarks](docs/benchmarks.md) |
 | D2 | Aerospike atomic sliding-window counters | ✅ | `ConcurrentLimitIT`, `SlidingWindowTest`, `AerospikeCounterRepositoryIT` |
 | D3 | In-process ONNX fraud scoring (LightGBM) | ✅ p99 0.164 ms per score | `OnnxScorerLatencyTest`, `FeatureParityTest`, `OnnxRiskAssessorTest`, [model card](docs/ml-model-card.md) |
 | D4 | Async Kafka pipelines, idempotent compensation | ✅ | `CompensationIdempotencyIT`, `DecisionPublishIT` |
-| D5 | Cassandra history | ✅ | `HistoryIngestIT` (duplicates, out-of-order, paging), statement API |
-| D6 | k6 2,000+ TPS, p99 < 15 ms | ⚠️ partial: ~1,995 req/s sustained at ≤0.01% errors, p50 ~3 ms, but **p99 58–63 ms** (target not met on this laptop) | [`docs/benchmarks.md`](docs/benchmarks.md) |
-| D7 | Kafka Streams + Redis real-time analytics | ✅ | `TopologyTest` (TopologyTestDriver), `DashboardApiIT`, `SseStreamTest` |
-| D8 | Anomaly alerts | ✅ | `AnomalyDetectionTest`, `TopologyTest.bankOutageRaisesAnAlertOnlyForTheFailingBank` |
+| D5 | Cassandra history | ✅ | `HistoryIngestIT` (duplicates, out-of-order, paging) |
+| D6 | k6 2,000+ TPS, p99 < 15 ms | ⚠️ **partial**: ~1,995 req/s at ≤ 0.01% errors, but **p99 58–63 ms** on a laptop — latency target **not met** | [`docs/benchmarks.md`](docs/benchmarks.md) |
+| D7 | Kafka Streams + Redis real-time analytics | ✅ | `TopologyTest`, `DashboardApiIT`, `SseStreamTest` |
+| D8 | Anomaly alerts | ✅ | `AnomalyDetectionTest`, `TopologyTest` (bank outage) |
 | D9 | Hot-reloadable rules (JPA/Hibernate) | ✅ | `RuleHotReloadIT`, `RulesApiIT`, `RuleValidationTest` |
-| D10 | Spring AI + Groq rule drafting | ✅ (mocked-LLM tests; live run needs `GROQ_API_KEY`) | `RuleDraftValidatorTest`, `RuleDraftServiceTest`, [LLM design](docs/llm-design.md) |
+| D10 | Spring AI + Groq rule drafting | ✅ (mocked-LLM tests; live needs `GROQ_API_KEY`) | `RuleDraftValidatorTest`, `RuleDraftServiceTest` |
 | D11 | Backtesting drafted rules | ✅ | `BacktestServiceTest`, `BacktestServiceIT` |
 | D12 | Tool-calling incident copilot | ✅ (mocked-LLM tests) | `IncidentDebouncerTest` (50 alerts → 1 call), `CopilotToolsReadOnlyTest` |
-| D13 | React dashboard | ✅ built (React 19 + Vite + Recharts, SSE live view); Vercel deploy pending | `dashboard/`, CI `dashboard` job; gateway security: `ApiGatewayApplicationTest` |
-| D14 | Docker | ✅ partial | `infra/`, `limit-engine/Dockerfile` |
+| D13 | React dashboard | ✅ built; Vercel deploy pending | `dashboard/`, CI `dashboard` job, `ApiGatewayApplicationTest` |
+| D14 | Docker, one-command startup | ✅ | `make up-all` (13 containers) |
+
+## Honest limitations
+- **p99 latency target not met** on the dev laptop (see benchmarks: host contention, Docker Desktop port proxy);
+  the benchmark predates the Kafka publisher and ML model, so model ON/OFF numbers are still to be recorded.
+- ML metrics are on **synthetic** data. Anomaly baseline is a fixed 2%, detector streak state is in memory.
+- Rule publishing is a dual write (DB then Kafka); the production fix is a transactional outbox.
+- Demo auth (gateway-issued JWTs) stands in for a real identity provider.
+
+## Repository map
+`limit-engine/` hot path · `rules-service/` · `history-service/` · `analytics-streams/` · `dashboard-api/` ·
+`ai-copilot-service/` · `txn-simulator/` · `api-gateway/` · `common-lib/` events & DTOs · `risk-model/` Python
+training · `dashboard/` React · `contracts/` rule schema + ML features · `infra/` compose, Aerospike, topics ·
+`load-tests/` k6 · `docs/` ADRs, data model, benchmarks, model card, LLM design.
