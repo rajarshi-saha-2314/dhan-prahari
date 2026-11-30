@@ -1,0 +1,132 @@
+# DhanPrahari infrastructure — FULL profile (benchmarks).
+#   make up        -> this file only
+#   make up-lite   -> this file + docker-compose.lite.yml (memory-capped everyday dev)
+#
+# Image versions approved 2026-11-30 (docs/adr/0001-version-baseline.md). Testcontainers ITs use the same tags.
+# All host ports bind to 127.0.0.1: infra is never reachable from the LAN; only api-gateway is ever tunnelled (Phase 8).
+name: dhanprahari
+
+services:
+
+  kafka:
+    image: apache/kafka:4.2.2            # matches kafka-clients / Kafka Streams 4.2.2 managed by Boot 4.1.3
+    hostname: kafka
+    ports:
+      - "127.0.0.1:9092:9092"
+    environment:
+      # Single-node KRaft: this one process is both broker and controller (no ZooKeeper).
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      CLUSTER_ID: PhhlaInzRmus2ebpXxJNgg
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # Two client listeners: containers use kafka:19092, host apps/tests use localhost:9092.
+      KAFKA_LISTENERS: INTERNAL://:19092,HOST://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # Single broker => every internal topic must have RF 1.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topics are created ONLY by kafka/create-topics.sh, so a typo'd topic name fails loudly
+      # instead of silently creating a 1-partition topic with default retention.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: "-Xms1g -Xmx1g"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 15s
+      retries: 12
+      start_period: 20s
+
+  # One-shot job: creates topics idempotently (--if-not-exists) once the broker is healthy, then exits 0.
+  kafka-init:
+    image: apache/kafka:4.2.2
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "/scripts/create-topics.sh"]
+    environment:
+      BOOTSTRAP: kafka:19092
+    volumes:
+      - ./kafka/create-topics.sh:/scripts/create-topics.sh:ro
+    restart: "no"
+
+  aerospike:
+    image: aerospike/aerospike-server:8.1.2.6   # Community Edition
+    ports:
+      - "127.0.0.1:3000:3000"                    # client port only; fabric/heartbeat stay internal (Grafana uses host 3001)
+    command: ["--config-file", "/opt/dhanprahari/aerospike.conf"]
+    volumes:
+      - ./aerospike/aerospike.conf:/opt/dhanprahari/aerospike.conf:ro
+      - aerospike-data:/opt/aerospike/data
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD-SHELL", "asinfo -v status | grep -q ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  cassandra:
+    image: cassandra:5.0.9
+    ports:
+      - "127.0.0.1:9042:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: dhanprahari
+      CASSANDRA_DC: dc1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      MAX_HEAP_SIZE: 1G
+      HEAP_NEWSIZE: 256M
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES' > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 60s
+
+  redis:
+    image: redis:8.10.3-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres:
+    image: postgres:18.7-alpine
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      # Overridable from the repo-root .env (the Makefile passes --env-file .env when it exists).
+      POSTGRES_DB: ${POSTGRES_DB:-rules}
+      POSTGRES_USER: ${POSTGRES_USER:-dhanprahari}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+    volumes:
+      # PG 18 images keep data under a major-version subdirectory of /var/lib/postgresql.
+      - postgres-data:/var/lib/postgresql
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  kafka-data:
+  aerospike-data:
+  cassandra-data:
+  postgres-data:

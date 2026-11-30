@@ -1,0 +1,29 @@
+# LITE overrides — memory-capped everyday dev. Use with:  make up-lite
+# Infra caps sum to ~3.1 GiB (measured ~1.8 GiB at idle), leaving room for the Spring services
+# inside the default 7.5 GiB Docker Desktop VM.
+services:
+
+  kafka:
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms384m -Xmx384m"
+    mem_limit: 768m
+
+  aerospike:
+    volumes:
+      # Same namespace/sets, smaller in-memory footprint (filesize 256M instead of 1G).
+      - ./aerospike/aerospike.lite.conf:/opt/dhanprahari/aerospike.conf:ro
+    mem_limit: 512m
+
+  cassandra:
+    environment:
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    # Cassandra's off-heap use (memtables, caches, metaspace) sits on top of the 512M heap:
+    # measured 1.13 GiB at idle, so 1280m left no headroom for write load. 1536m does.
+    mem_limit: 1536m
+
+  redis:
+    mem_limit: 128m
+
+  postgres:
+    mem_limit: 256m
