@@ -35,5 +35,25 @@ mins  = [29933612, 29933613]
 - **Record TTL:** 62 days, refreshed on every write, so inactive accounts age out on their own.
 - **Atomicity:** see [ADR 0002](adr/0002-atomic-counters-single-operate.md).
 
-### Set `processed_events` (Phase 3)
-Event-id dedupe records with a 24h TTL for idempotent compensation. Designed in Phase 3.
+### Set `processed_events`, key = outcome `eventId`
+One record per processed compensation event, bin `at` (epoch ms), TTL 24 h. Written with `CREATE_ONLY`, so
+of N deliveries of the same event exactly one "claims" it. Claim happens **before** the release: a crash in
+between loses one release (limit stays consumed: safe) rather than releasing twice. A failed release
+un-claims so the redelivery retries. Kafka retention (7 d) exceeds the dedupe TTL (24 h): a replay older than
+a day would release again — acceptable for this scope, noted as a known limit.
+
+## Kafka events (JSON, key = accountId)
+
+- `txn.decisions`: `DecisionEvent` (eventId, txnId, accountId, amountPaise, channel, merchantId, merchantCategory,
+  decision, reasons[{code, ruleId}], riskScore, decidedAt).
+- `txn.outcomes`: `OutcomeEvent` (eventId, txnId, accountId, amountPaise, channel, merchantId, bank,
+  outcome SUCCESS|FAILED|REVERSED, decidedAt, occurredAt). `decidedAt` lets compensation hit the same windows.
+- `limit.rules` (compacted, key = ruleId): the rule JSON (`contracts/rule-schema.json`); null value = deleted.
+
+## Postgres (rules-service)
+
+- `limit_rule(rule_id PK, current_version, active, updated_at)`: current state.
+- `rule_version(id, rule_id FK, version, definition JSONB, created_by, created_at, UNIQUE(rule_id, version))`:
+  immutable history.
+- `rule_audit(id, rule_id, version, action CREATED|UPDATED|DELETED, actor, at)`: append-only audit.
+Flyway owns the schema (`V1__rules.sql`); Hibernate runs with `ddl-auto=validate`.

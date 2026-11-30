@@ -1,20 +1,67 @@
 # DhanPrahari
 
-Real-time transaction limit and risk authorization platform for a payments bank: a synchronous,
-millisecond `/authorize` decision path on Aerospike, with history, analytics, compensation and AI
-features running asynchronously over Kafka.
+Real-time transaction **limit and risk authorization** for a payments bank. Before a UPI / wallet / AePS /
+bill payment proceeds, `POST /authorize` answers *"is this account allowed to do this right now?"* in
+milliseconds. Everything else (history, analytics, compensation, alerts, AI) runs asynchronously over Kafka.
 
-> Work in progress. The full README (architecture, benchmarks, demo) arrives in Phase 10.
+> Work in progress: see the [status table](#resume-claims--evidence) for what is built and proven.
 
-## Quick start (Phase 0)
+## Architecture
 
-Prerequisites: Java 21, Docker Desktop, GNU make.
-
-```sh
-cp .env.example .env     # optional: override local defaults
-make up-lite             # Kafka (KRaft), Aerospike CE, Cassandra, Redis, Postgres - waits until healthy
-make test                # build + tests + JaCoCo
-make down
+```
+                    sync (critical path)                         async (Kafka)
+ payment ──► limit-engine ──► Aerospike: ONE atomic operate()   ──► txn.decisions ──► history / analytics
+ system       POST /authorize   (read windows + check + increment)
+   ▲                │
+   │                └── decision in ms (ALLOW / DENY + reasons)
+   │
+   └── txn-simulator ──► txn.outcomes (SUCCESS/FAILED/REVERSED) ──► limit-engine compensation
+                                                                   (idempotent: releases limit once)
 ```
 
-See [CLAUDE.md](CLAUDE.md) for the project brief and [docs/adr](docs/adr) for decisions.
+**Key design decisions** (details in [`docs/`](docs/)):
+- **One Aerospike `operate()` per authorize**: read all counters, decide once into a scratch bin, guarded
+  writes, under the record lock. 200 concurrent ₹6k requests against ₹10k → exactly 1 allowed.
+  [ADR 0002](docs/adr/0002-atomic-counters-single-operate.md), [data model](docs/data-modeling.md).
+- **Sliding windows**: IST calendar day/month maps (total + per-channel keys) and velocity as an ordered list
+  of epoch minutes, trimmed in the same call.
+- **Fail closed**: Aerospike timeout or hot-key rejection → 503, nothing counted. No client retries on the
+  counter write (not idempotent).
+- **Async never blocks sync**: decisions are published fire-and-forget; Kafka being down cannot fail an
+  authorization (bounded by `max.block.ms`).
+- **Idempotent compensation**: FAILED / REVERSED outcomes release the limit exactly once (event-id claim with
+  Aerospike CREATE_ONLY + 24 h TTL), even when Kafka redelivers.
+- **Hot-reloadable rules**: rules-service (JPA/Hibernate + Postgres, versions + audit, JSON-Schema validated)
+  publishes to a **compacted** `limit.rules` topic; every engine replays it with its own consumer group and
+  swaps its whole rule set atomically — no restart.
+
+## Run it
+
+Prerequisites: Java 21, Docker Desktop, GNU make (k6 for benchmarks).
+
+```sh
+make up-lite      # Kafka (KRaft), Aerospike, Cassandra, Redis, Postgres — waits until healthy
+make test         # unit + Testcontainers integration tests + JaCoCo
+java -jar limit-engine/target/limit-engine-0.1.0-SNAPSHOT.jar        # :8081
+java -jar txn-simulator/target/txn-simulator-0.1.0-SNAPSHOT.jar      # :8086
+curl -X POST localhost:8086/simulator/start -H 'Content-Type: application/json' -d '{"tps":50,"scenario":"BANK_OUTAGE"}'
+```
+
+## Resume claims → evidence
+
+| # | Claim | Status | Proof |
+|---|---|---|---|
+| D1 | Millisecond authorization path | ✅ built; latency see D6 | `AuthorizeApiIT` |
+| D2 | Aerospike atomic sliding-window counters | ✅ | `ConcurrentLimitIT`, `SlidingWindowTest`, `AerospikeCounterRepositoryIT` |
+| D3 | In-process ONNX fraud scoring (LightGBM) | ⏳ | |
+| D4 | Async Kafka pipelines, idempotent compensation | ✅ | `CompensationIdempotencyIT`, `DecisionPublishIT` |
+| D5 | Cassandra history | ⏳ | |
+| D6 | k6 2,000+ TPS, p99 < 15 ms | ⚠️ partial: ~1,995 req/s sustained at ≤0.01% errors, p50 ~3 ms, but **p99 58–63 ms** (target not met on this laptop) | [`docs/benchmarks.md`](docs/benchmarks.md) |
+| D7 | Kafka Streams + Redis real-time analytics | ⏳ | |
+| D8 | Anomaly alerts | ⏳ | |
+| D9 | Hot-reloadable rules (JPA/Hibernate) | ✅ | `RuleHotReloadIT`, `RulesApiIT`, `RuleValidationTest` |
+| D10 | Spring AI + Groq rule drafting | ⏳ | |
+| D11 | Backtesting drafted rules | ⏳ | |
+| D12 | Tool-calling incident copilot | ⏳ | |
+| D13 | React dashboard | ⏳ | |
+| D14 | Docker | ✅ partial | `infra/`, `limit-engine/Dockerfile` |
