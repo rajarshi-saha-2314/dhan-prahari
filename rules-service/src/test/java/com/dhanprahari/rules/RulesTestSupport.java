@@ -1,5 +1,11 @@
 package com.dhanprahari.rules;
 
+import com.dhanprahari.common.events.Topics;
+import java.util.List;
+import java.util.Map;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.AdminClientConfig;
+import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.kafka.KafkaContainer;
@@ -14,6 +20,13 @@ public abstract class RulesTestSupport {
     static {
         POSTGRES.start();
         KAFKA.start();
+        // Compacted topic created up front, like infra/kafka/create-topics.sh (no reliance on auto-create).
+        try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers()))) {
+            admin.createTopics(List.of(new NewTopic(Topics.RULES, 1, (short) 1)
+                    .configs(Map.of("cleanup.policy", "compact")))).all().get();
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not create test topics", e);
+        }
     }
 
     @DynamicPropertySource
