@@ -1,0 +1,1167 @@
+{
+ "features": [
+  "log_amount",
+  "velocity_10m",
+  "log_daily_spent",
+  "amount_to_daily_ratio",
+  "hour_ist",
+  "night",
+  "channel_upi",
+  "channel_wallet",
+  "channel_aeps",
+  "channel_bill",
+  "high_risk_mcc"
+ ],
+ "cases": [
+  {
+   "input": {
+    "amountPaise": 1000,
+    "velocity10m": 12,
+    "dailySpentPaise": 0,
+    "hourIst": 17,
+    "channel": "UPI",
+    "mcc": "6051"
+   },
+   "expected": [
+    2.3978952727983707,
+    12.0,
+    0.0,
+    1.0,
+    17.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 100,
+    "velocity10m": 16,
+    "dailySpentPaise": 0,
+    "hourIst": 2,
+    "channel": "BILL",
+    "mcc": "5812"
+   },
+   "expected": [
+    0.6931471805599453,
+    16.0,
+    0.0,
+    1.0,
+    2.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 1000,
+    "velocity10m": 2,
+    "dailySpentPaise": 9245038,
+    "hourIst": 1,
+    "channel": "UPI",
+    "mcc": "4829"
+   },
+   "expected": [
+    2.3978952727983707,
+    2.0,
+    11.434438163691425,
+    0.00010815443328266659,
+    1.0,
+    1.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 100,
+    "velocity10m": 18,
+    "dailySpentPaise": 9823754,
+    "hourIst": 1,
+    "channel": "WALLET",
+    "mcc": "5411"
+   },
+   "expected": [
+    0.6931471805599453,
+    18.0,
+    11.495153881707017,
+    1.0179304374841075e-05,
+    1.0,
+    1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 1000,
+    "velocity10m": 9,
+    "dailySpentPaise": 0,
+    "hourIst": 17,
+    "channel": "UPI",
+    "mcc": "5732"
+   },
+   "expected": [
+    2.3978952727983707,
+    9.0,
+    0.0,
+    1.0,
+    17.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 5,
+    "dailySpentPaise": 0,
+    "hourIst": 11,
+    "channel": "UPI",
+    "mcc": "5732"
+   },
+   "expected": [
+    10.12667110305036,
+    5.0,
+    0.0,
+    1.0,
+    11.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 1,
+    "dailySpentPaise": 3455413,
+    "hourIst": 21,
+    "channel": "BILL",
+    "mcc": "6051"
+   },
+   "expected": [
+    10.12667110305036,
+    1.0,
+    10.45031129863678,
+    0.4197861676427814,
+    21.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 14,
+    "dailySpentPaise": 6066345,
+    "hourIst": 7,
+    "channel": "WALLET",
+    "mcc": "4829"
+   },
+   "expected": [
+    10.12667110305036,
+    14.0,
+    11.013113138261739,
+    0.291839751959558,
+    7.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 9,
+    "dailySpentPaise": 8811335,
+    "hourIst": 10,
+    "channel": "BILL",
+    "mcc": "6051"
+   },
+   "expected": [
+    10.12667110305036,
+    9.0,
+    11.386390681747661,
+    0.2210172362501862,
+    10.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 100,
+    "velocity10m": 16,
+    "dailySpentPaise": 0,
+    "hourIst": 10,
+    "channel": "WALLET",
+    "mcc": "5812"
+   },
+   "expected": [
+    0.6931471805599453,
+    16.0,
+    0.0,
+    1.0,
+    10.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 100,
+    "velocity10m": 2,
+    "dailySpentPaise": 9362957,
+    "hourIst": 10,
+    "channel": "AEPS",
+    "mcc": "5732"
+   },
+   "expected": [
+    0.6931471805599453,
+    2.0,
+    11.447112211706779,
+    1.0680272479383602e-05,
+    10.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 14,
+    "dailySpentPaise": 0,
+    "hourIst": 8,
+    "channel": "BILL",
+    "mcc": "5411"
+   },
+   "expected": [
+    10.12667110305036,
+    14.0,
+    0.0,
+    1.0,
+    8.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 509032,
+    "velocity10m": 9,
+    "dailySpentPaise": 9696328,
+    "hourIst": 9,
+    "channel": "BILL",
+    "mcc": "6051"
+   },
+   "expected": [
+    8.535292407947408,
+    9.0,
+    11.482097942243108,
+    0.04987888717301497,
+    9.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 300000,
+    "velocity10m": 11,
+    "dailySpentPaise": 0,
+    "hourIst": 15,
+    "channel": "UPI",
+    "mcc": "4829"
+   },
+   "expected": [
+    8.006700845440367,
+    11.0,
+    0.0,
+    1.0,
+    15.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 1000,
+    "velocity10m": 7,
+    "dailySpentPaise": 6675615,
+    "hourIst": 15,
+    "channel": "UPI",
+    "mcc": "4829"
+   },
+   "expected": [
+    2.3978952727983707,
+    7.0,
+    11.108816686630844,
+    0.00014977649602380846,
+    15.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 300000,
+    "velocity10m": 17,
+    "dailySpentPaise": 0,
+    "hourIst": 13,
+    "channel": "AEPS",
+    "mcc": "5812"
+   },
+   "expected": [
+    8.006700845440367,
+    17.0,
+    0.0,
+    1.0,
+    13.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 3009690,
+    "velocity10m": 12,
+    "dailySpentPaise": 0,
+    "hourIst": 2,
+    "channel": "WALLET",
+    "mcc": "4829"
+   },
+   "expected": [
+    10.312210680861245,
+    12.0,
+    0.0,
+    1.0,
+    2.0,
+    1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 1945895,
+    "velocity10m": 7,
+    "dailySpentPaise": 202384,
+    "hourIst": 18,
+    "channel": "WALLET",
+    "mcc": "6051"
+   },
+   "expected": [
+    9.876113786363621,
+    7.0,
+    7.613245964073321,
+    0.9057924971570266,
+    18.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 100,
+    "velocity10m": 4,
+    "dailySpentPaise": 7028755,
+    "hourIst": 19,
+    "channel": "AEPS",
+    "mcc": "4829"
+   },
+   "expected": [
+    0.6931471805599453,
+    4.0,
+    11.160364191133729,
+    1.4227068277834725e-05,
+    19.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 20,
+    "dailySpentPaise": 905850,
+    "hourIst": 21,
+    "channel": "BILL",
+    "mcc": "5812"
+   },
+   "expected": [
+    10.12667110305036,
+    20.0,
+    9.111569209876162,
+    0.7340311522821028,
+    21.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 300000,
+    "velocity10m": 3,
+    "dailySpentPaise": 8078612,
+    "hourIst": 1,
+    "channel": "WALLET",
+    "mcc": "5411"
+   },
+   "expected": [
+    8.006700845440367,
+    3.0,
+    11.299572825862116,
+    0.03580545321826575,
+    1.0,
+    1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 300000,
+    "velocity10m": 5,
+    "dailySpentPaise": 1844290,
+    "hourIst": 19,
+    "channel": "UPI",
+    "mcc": "5411"
+   },
+   "expected": [
+    8.006700845440367,
+    5.0,
+    9.822488971494504,
+    0.13990644922095424,
+    19.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 4,
+    "dailySpentPaise": 0,
+    "hourIst": 11,
+    "channel": "UPI",
+    "mcc": "5411"
+   },
+   "expected": [
+    10.12667110305036,
+    4.0,
+    0.0,
+    1.0,
+    11.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 12,
+    "dailySpentPaise": 2492263,
+    "hourIst": 11,
+    "channel": "AEPS",
+    "mcc": "5812"
+   },
+   "expected": [
+    10.12667110305036,
+    12.0,
+    10.12357162842473,
+    0.5007748990788345,
+    11.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 100,
+    "velocity10m": 15,
+    "dailySpentPaise": 7818005,
+    "hourIst": 15,
+    "channel": "AEPS",
+    "mcc": "5411"
+   },
+   "expected": [
+    0.6931471805599453,
+    15.0,
+    11.266782569801654,
+    1.279082335169456e-05,
+    15.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 100,
+    "velocity10m": 10,
+    "dailySpentPaise": 4441883,
+    "hourIst": 22,
+    "channel": "WALLET",
+    "mcc": "5732"
+   },
+   "expected": [
+    0.6931471805599453,
+    10.0,
+    10.701441270336188,
+    2.251246796757214e-05,
+    22.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 1000,
+    "velocity10m": 16,
+    "dailySpentPaise": 0,
+    "hourIst": 22,
+    "channel": "UPI",
+    "mcc": "5732"
+   },
+   "expected": [
+    2.3978952727983707,
+    16.0,
+    0.0,
+    1.0,
+    22.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500657,
+    "velocity10m": 2,
+    "dailySpentPaise": 4380786,
+    "hourIst": 5,
+    "channel": "AEPS",
+    "mcc": "4829"
+   },
+   "expected": [
+    10.12693385801567,
+    2.0,
+    10.687591359013092,
+    0.36339137009490596,
+    5.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 16,
+    "dailySpentPaise": 0,
+    "hourIst": 19,
+    "channel": "WALLET",
+    "mcc": "4829"
+   },
+   "expected": [
+    10.12667110305036,
+    16.0,
+    0.0,
+    1.0,
+    19.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 3361284,
+    "velocity10m": 7,
+    "dailySpentPaise": 3354067,
+    "hourIst": 11,
+    "channel": "UPI",
+    "mcc": "5411"
+   },
+   "expected": [
+    10.422693165903722,
+    7.0,
+    10.420543825431631,
+    0.5005373509143454,
+    11.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 300000,
+    "velocity10m": 8,
+    "dailySpentPaise": 3248823,
+    "hourIst": 14,
+    "channel": "AEPS",
+    "mcc": "6051"
+   },
+   "expected": [
+    8.006700845440367,
+    8.0,
+    10.38866392878243,
+    0.08453506979638038,
+    14.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 1000,
+    "velocity10m": 3,
+    "dailySpentPaise": 3805841,
+    "hourIst": 6,
+    "channel": "AEPS",
+    "mcc": "4829"
+   },
+   "expected": [
+    2.3978952727983707,
+    3.0,
+    10.546903638890784,
+    0.00026268499262249197,
+    6.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 19,
+    "dailySpentPaise": 32016,
+    "hourIst": 20,
+    "channel": "AEPS",
+    "mcc": "5411"
+   },
+   "expected": [
+    10.12667110305036,
+    19.0,
+    5.7719394413164835,
+    0.98735553013883,
+    20.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 300000,
+    "velocity10m": 6,
+    "dailySpentPaise": 0,
+    "hourIst": 13,
+    "channel": "AEPS",
+    "mcc": "5411"
+   },
+   "expected": [
+    8.006700845440367,
+    6.0,
+    0.0,
+    1.0,
+    13.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 300000,
+    "velocity10m": 12,
+    "dailySpentPaise": 0,
+    "hourIst": 5,
+    "channel": "WALLET",
+    "mcc": "5411"
+   },
+   "expected": [
+    8.006700845440367,
+    12.0,
+    0.0,
+    1.0,
+    5.0,
+    1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 14,
+    "dailySpentPaise": 2452397,
+    "hourIst": 21,
+    "channel": "AEPS",
+    "mcc": "4829"
+   },
+   "expected": [
+    10.12667110305036,
+    14.0,
+    10.107447061191225,
+    0.5048060565419129,
+    21.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 4,
+    "dailySpentPaise": 0,
+    "hourIst": 23,
+    "channel": "UPI",
+    "mcc": "5732"
+   },
+   "expected": [
+    10.12667110305036,
+    4.0,
+    0.0,
+    1.0,
+    23.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 300000,
+    "velocity10m": 6,
+    "dailySpentPaise": 0,
+    "hourIst": 8,
+    "channel": "WALLET",
+    "mcc": "6051"
+   },
+   "expected": [
+    8.006700845440367,
+    6.0,
+    0.0,
+    1.0,
+    8.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 1000,
+    "velocity10m": 18,
+    "dailySpentPaise": 5469193,
+    "hourIst": 17,
+    "channel": "BILL",
+    "mcc": "4829"
+   },
+   "expected": [
+    2.3978952727983707,
+    18.0,
+    10.909489729599475,
+    0.0001828089063767951,
+    17.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 511004,
+    "velocity10m": 11,
+    "dailySpentPaise": 7686665,
+    "hourIst": 16,
+    "channel": "WALLET",
+    "mcc": "5732"
+   },
+   "expected": [
+    8.539158184994747,
+    11.0,
+    11.249840390781817,
+    0.06233528091949065,
+    16.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 16,
+    "dailySpentPaise": 313815,
+    "hourIst": 5,
+    "channel": "UPI",
+    "mcc": "4829"
+   },
+   "expected": [
+    10.12667110305036,
+    16.0,
+    8.051707341619325,
+    0.8884734781782029,
+    5.0,
+    1.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 1000,
+    "velocity10m": 15,
+    "dailySpentPaise": 0,
+    "hourIst": 10,
+    "channel": "BILL",
+    "mcc": "5411"
+   },
+   "expected": [
+    2.3978952727983707,
+    15.0,
+    0.0,
+    1.0,
+    10.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 100,
+    "velocity10m": 7,
+    "dailySpentPaise": 3209584,
+    "hourIst": 1,
+    "channel": "UPI",
+    "mcc": "5732"
+   },
+   "expected": [
+    0.6931471805599453,
+    7.0,
+    10.376512861904738,
+    3.115571501742851e-05,
+    1.0,
+    1.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 0,
+    "dailySpentPaise": 1063152,
+    "hourIst": 10,
+    "channel": "WALLET",
+    "mcc": "6051"
+   },
+   "expected": [
+    10.12667110305036,
+    0.0,
+    9.271672508151179,
+    0.7016259761020579,
+    10.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 17,
+    "dailySpentPaise": 0,
+    "hourIst": 22,
+    "channel": "AEPS",
+    "mcc": "5732"
+   },
+   "expected": [
+    10.12667110305036,
+    17.0,
+    0.0,
+    1.0,
+    22.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 300000,
+    "velocity10m": 4,
+    "dailySpentPaise": 0,
+    "hourIst": 12,
+    "channel": "BILL",
+    "mcc": "6051"
+   },
+   "expected": [
+    8.006700845440367,
+    4.0,
+    0.0,
+    1.0,
+    12.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 608660,
+    "velocity10m": 7,
+    "dailySpentPaise": 0,
+    "hourIst": 6,
+    "channel": "AEPS",
+    "mcc": "5411"
+   },
+   "expected": [
+    8.714009194360644,
+    7.0,
+    0.0,
+    1.0,
+    6.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 1295692,
+    "velocity10m": 20,
+    "dailySpentPaise": 0,
+    "hourIst": 8,
+    "channel": "WALLET",
+    "mcc": "5812"
+   },
+   "expected": [
+    9.469462463198592,
+    20.0,
+    0.0,
+    1.0,
+    8.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 1842136,
+    "velocity10m": 3,
+    "dailySpentPaise": 6681641,
+    "hourIst": 5,
+    "channel": "WALLET",
+    "mcc": "4829"
+   },
+   "expected": [
+    9.821320423209375,
+    3.0,
+    11.109718954309482,
+    0.21611733859297352,
+    5.0,
+    1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "input": {
+    "amountPaise": 2500000,
+    "velocity10m": 12,
+    "dailySpentPaise": 5689424,
+    "hourIst": 6,
+    "channel": "AEPS",
+    "mcc": "6051"
+   },
+   "expected": [
+    10.12667110305036,
+    12.0,
+    10.948966961079075,
+    0.30527177491359586,
+    6.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    1.0
+   ]
+  }
+ ]
+}
