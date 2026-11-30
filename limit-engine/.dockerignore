@@ -1,0 +1,3 @@
+# Build context is limit-engine/; only the packaged jar is needed.
+*
+!target/limit-engine-*.jar

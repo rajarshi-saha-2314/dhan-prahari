@@ -125,6 +125,32 @@ services:
       timeout: 3s
       retries: 10
 
+  # ---- Application services: opt-in via the "apps" profile, so `make up` still starts infra only. ----
+
+  limit-engine:
+    profiles: ["apps"]
+    build:
+      context: ../limit-engine
+    image: dhanprahari/limit-engine:dev
+    depends_on:
+      aerospike:
+        condition: service_healthy
+    environment:
+      LIMITS_AEROSPIKE_HOST: aerospike
+      # G1 must be explicit: with mem_limit < ~1.8 GB, JVM container ergonomics silently pick Serial GC,
+      # whose stop-the-world pauses wrecked the Phase 2 baseline (docs/benchmarks.md).
+      JAVA_OPTS: ${LIMIT_ENGINE_JAVA_OPTS:--Xms1g -Xmx1g -XX:+UseG1GC}
+    ports:
+      - "127.0.0.1:8081:8081"
+    mem_limit: 1536m
+    healthcheck:
+      # bash /dev/tcp: the JRE image has no curl/wget, and /bin/sh (dash) has no /dev/tcp.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 15s
+
 volumes:
   kafka-data:
   aerospike-data:
