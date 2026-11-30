@@ -11,12 +11,20 @@
     </parent>
 
     <artifactId>txn-simulator</artifactId>
+    <description>Plays the bank's payment system: drives /authorize and emits txn.outcomes</description>
 
-    <!-- Phase 0 skeleton: real starters are added in the phase that builds this service. -->
     <dependencies>
         <dependency>
+            <groupId>com.dhanprahari</groupId>
+            <artifactId>common-lib</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
