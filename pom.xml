@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+      Version baseline (approved 2026-11-30, see docs/adr/0001-version-baseline.md):
+      Boot 4.1.3 + Spring Cloud 2025.1.5 + Spring AI 2.0.3 — the officially compatible set
+      for Boot 4.0–4.1 per start.spring.io. Boot manages Kafka 4.2.2, Testcontainers 2.0.5,
+      Cassandra driver 4.19.4, Hibernate 7.4, Flyway 12.4, JUnit 6, Mockito 5.23.
+    -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.3</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.dhanprahari</groupId>
+    <artifactId>dhan-prahari</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>DhanPrahari</name>
+    <description>Real-time transaction limit and risk authorization platform</description>
+
+    <modules>
+        <module>common-lib</module>
+        <module>api-gateway</module>
+        <module>limit-engine</module>
+        <module>rules-service</module>
+        <module>history-service</module>
+        <module>dashboard-api</module>
+        <module>ai-copilot-service</module>
+        <module>txn-simulator</module>
+        <module>analytics-streams</module>
+    </modules>
+
+    <properties>
+        <java.version>21</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <spring-cloud.version>2025.1.5</spring-cloud.version>
+        <spring-ai.version>2.0.3</spring-ai.version>
+        <!-- Plain Aerospike client (not Spring Data Aerospike): we need direct control of operate(). -->
+        <aerospike-client.version>10.5.0</aerospike-client.version>
+        <jacoco.version>0.8.16</jacoco.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.aerospike</groupId>
+                <artifactId>aerospike-client-jdk21</artifactId>
+                <version>${aerospike-client.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dhanprahari</groupId>
+                <artifactId>common-lib</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <plugins>
+            <!-- Runs *IT classes (Testcontainers) in the integration-test phase; executions come from Boot's pluginManagement. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+            </plugin>
+            <!-- Coverage for unit + integration tests: the agent is injected via ${argLine}, which both surefire and failsafe use. -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
