@@ -40,6 +40,9 @@ milliseconds. Everything else (history, analytics, compensation, alerts, AI) run
 - **AI with guardrails** (Groq via Spring AI): plain English → schema-validated rule JSON (one retry with the errors
   fed back, otherwise rejected) → 24 h backtest → **human approval** publishes it. An incident copilot with
   read-only tools writes one grounded summary per incident. No LLM ever sits on the authorization path.
+- **One public door**: api-gateway (Spring Cloud Gateway, reactive so SSE streams through) with JWT demo roles
+  (VIEWER / ANALYST), per-user Redis rate limit on the AI routes, CORS, `X-Actor` set from the token (audit
+  can't be spoofed) and deny-by-default — limit-engine's `/authorize` is never routed.
 - **Hot-reloadable rules**: rules-service (JPA/Hibernate + Postgres, versions + audit, JSON-Schema validated)
   publishes to a **compacted** `limit.rules` topic; every engine replays it with its own consumer group and
   swaps its whole rule set atomically — no restart.
@@ -72,5 +75,5 @@ curl -X POST localhost:8086/simulator/start -H 'Content-Type: application/json' 
 | D10 | Spring AI + Groq rule drafting | ✅ (mocked-LLM tests; live run needs `GROQ_API_KEY`) | `RuleDraftValidatorTest`, `RuleDraftServiceTest`, [LLM design](docs/llm-design.md) |
 | D11 | Backtesting drafted rules | ✅ | `BacktestServiceTest`, `BacktestServiceIT` |
 | D12 | Tool-calling incident copilot | ✅ (mocked-LLM tests) | `IncidentDebouncerTest` (50 alerts → 1 call), `CopilotToolsReadOnlyTest` |
-| D13 | React dashboard | ⏳ | |
+| D13 | React dashboard | ✅ built (React 19 + Vite + Recharts, SSE live view); Vercel deploy pending | `dashboard/`, CI `dashboard` job; gateway security: `ApiGatewayApplicationTest` |
 | D14 | Docker | ✅ partial | `infra/`, `limit-engine/Dockerfile` |
