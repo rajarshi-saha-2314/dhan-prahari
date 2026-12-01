@@ -81,6 +81,22 @@ class ApiGatewayApplicationTest {
     }
 
     @Test
+    void corsPreflightFromTheDashboardAllowsTheNgrokHeader() {
+        web.options().uri("/api/metrics/live")
+                .header("Origin", "http://localhost:5173")
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "authorization,ngrok-skip-browser-warning")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:5173");
+        web.options().uri("/api/metrics/live")
+                .header("Origin", "https://evil.example")
+                .header("Access-Control-Request-Method", "GET")
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
     void forgedTokenIsRejected() {
         String forged = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4Iiwicm9sZXMiOlsiQU5BTFlTVCJdfQ.c2lnbmF0dXJl";
         web.get().uri("/api/metrics/live").headers(h -> h.setBearerAuth(forged)).exchange()

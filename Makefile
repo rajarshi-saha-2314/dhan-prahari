@@ -22,7 +22,7 @@ WAIT         := --wait --wait-timeout 300
 RUN          ?= latest
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-lite up-all down clean ps stats build test bench-up bench-reset load-test train-model tunnel
+.PHONY: help up up-lite up-all down clean ps stats build test bench-up bench-reset load-test train-model tunnel tunnel-down
 
 help:
 	@echo DhanPrahari targets:
@@ -38,7 +38,7 @@ help:
 	@echo   bench-reset  truncate the Aerospike counter set so every benchmark run starts empty
 	@echo   load-test    k6 against limit-engine directly, e.g. make load-test RUN=baseline-1
 	@echo   train-model  train + export the ONNX risk model (Phase 6)
-	@echo   tunnel       ngrok tunnel to api-gateway only (Phase 8)
+	@echo   tunnel       ngrok tunnel to api-gateway only (needs NGROK_AUTHTOKEN, NGROK_DOMAIN in .env); tunnel-down stops it
 
 up:
 	$(COMPOSE) up -d $(WAIT)
@@ -46,12 +46,12 @@ up:
 up-lite:
 	$(COMPOSE_LITE) up -d $(WAIT)
 
-# --profile apps so application containers are stopped too, not left running.
+# --profile apps/tunnel so application and tunnel containers are stopped too, not left running.
 down:
-	$(COMPOSE) --profile apps down
+	$(COMPOSE) --profile apps --profile tunnel down
 
 clean:
-	$(COMPOSE) --profile apps down -v --remove-orphans
+	$(COMPOSE) --profile apps --profile tunnel down -v --remove-orphans
 	$(MVNW) -B -q clean
 
 ps:
@@ -89,5 +89,9 @@ load-test:
 train-model:
 	cd risk-model && uv run python train.py
 
+# Exposes ONLY api-gateway at https://$NGROK_DOMAIN (values from .env). Inspector: http://localhost:4040
 tunnel:
-	@echo tunnel is implemented in Phase 8 (ngrok, api-gateway:8080 only).
+	$(COMPOSE_LITE) --profile tunnel up -d ngrok
+
+tunnel-down:
+	$(COMPOSE_LITE) --profile tunnel stop ngrok

@@ -24,10 +24,17 @@ export function saveSession(s: Session | null) {
   }
 }
 
+// ngrok's free plan serves an HTML warning page to browser requests unless this header is present.
+const NGROK_HEADER = { 'ngrok-skip-browser-warning': 'true' };
+
+export function apiHeaders(session: Session): Record<string, string> {
+  return { ...NGROK_HEADER, Authorization: `Bearer ${session.token}` };
+}
+
 export async function login(role: Role, password?: string): Promise<Session> {
   const res = await fetch(`${API_BASE}/auth/demo-token`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...NGROK_HEADER, 'Content-Type': 'application/json' },
     body: JSON.stringify({ role, password }),
   });
   if (!res.ok) throw new Error(res.status === 401 ? 'Wrong analyst password' : `Login failed (${res.status})`);
@@ -38,7 +45,7 @@ export async function login(role: Role, password?: string): Promise<Session> {
 export async function api<T>(session: Session, path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}/api${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}`, ...(init?.headers ?? {}) },
+    headers: { 'Content-Type': 'application/json', ...apiHeaders(session), ...(init?.headers ?? {}) },
   });
   if (!res.ok) {
     let detail = `${res.status}`;
