@@ -84,6 +84,19 @@ make down                     # stop (data kept); make clean wipes volumes
 Other targets: `make test` (all unit + Testcontainers ITs + JaCoCo), `make up-lite` (infra only),
 `make train-model` (retrain + export ONNX), `make bench-up` + `make load-test RUN=x` (k6 benchmark).
 
+### Public demo: Vercel + ngrok
+The dashboard is a static build on **Vercel**; the backend stays on the laptop and **only api-gateway** is exposed
+through **one ngrok tunnel** (free static domain). Live only while the laptop runs `make up-all` + `make tunnel`.
+
+1. `.env`: `NGROK_AUTHTOKEN`, `NGROK_DOMAIN`, and — because this repo is public — your own `GATEWAY_JWT_SECRET`
+   (32+ chars) and `DEMO_ANALYST_PASSWORD`; add the Vercel URL to `GATEWAY_CORS_ORIGINS`.
+2. `make up-all && make tunnel` → `https://$NGROK_DOMAIN/actuator/health` returns `UP` (inspector: http://localhost:4040).
+3. Vercel → *Add New Project* → import this repo → **Root Directory `dashboard`** (Vite is auto-detected) →
+   env var `VITE_API_BASE_URL=https://<NGROK_DOMAIN>` → Deploy. Pushes to `main` redeploy automatically.
+
+The dashboard sends `ngrok-skip-browser-warning` on every request (ngrok's free plan otherwise serves an HTML
+interstitial) and reads SSE with `fetch` + a stream reader, because `EventSource` cannot send that header or the JWT.
+
 ### Demo script (≈ 5 minutes, all from the dashboard)
 1. **Simulator → NORMAL** at 50 TPS. *Live* shows TPS, decisions, bank health, top merchants (SSE, every 2 s).
 2. **Simulator → BANK_OUTAGE.** HDFC's failure rate jumps to ~60%; after two closed 1-minute windows an
