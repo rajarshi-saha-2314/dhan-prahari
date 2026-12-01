@@ -122,7 +122,7 @@ interstitial) and reads SSE with `fetch` + a stream reader, because `EventSource
 | D10 | Spring AI + Groq rule drafting | ✅ (mocked-LLM tests; live needs `GROQ_API_KEY`) | `RuleDraftValidatorTest`, `RuleDraftServiceTest` |
 | D11 | Backtesting drafted rules | ✅ | `BacktestServiceTest`, `BacktestServiceIT` |
 | D12 | Tool-calling incident copilot | ✅ (mocked-LLM tests) | `IncidentDebouncerTest` (50 alerts → 1 call), `CopilotToolsReadOnlyTest` |
-| D13 | React dashboard | ✅ built; Vercel deploy pending | `dashboard/`, CI `dashboard` job, `ApiGatewayApplicationTest` |
+| D13 | React dashboard | ✅ deployed on Vercel (backend via ngrok, live while the laptop runs the stack) | `dashboard/`, CI `dashboard` job, `ApiGatewayApplicationTest` |
 | D14 | Docker, one-command startup | ✅ | `make up-all` (13 containers) |
 
 ## Honest limitations
